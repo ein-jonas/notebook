@@ -4,6 +4,21 @@ import { computed, ref, watch } from 'vue'
 import { localBoardRepository } from '@/services/localBoardRepository'
 import { NOTE_COLORS, type Board, type PostIt } from '@/types/board'
 
+function cloneNote(note: PostIt): PostIt {
+  return {
+    id: note.id,
+    title: note.title,
+    details: note.details,
+    color: note.color,
+    priority: note.priority,
+    status: note.status,
+    dueDate: note.dueDate,
+    position: { x: note.position.x, y: note.position.y },
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+  }
+}
+
 export const useBoardsStore = defineStore('boards', () => {
   const boards = ref<Board[]>(localBoardRepository.load())
   const selectedNoteIds = ref<string[]>([])
@@ -120,7 +135,7 @@ export const useBoardsStore = defineStore('boards', () => {
       if (!source) return []
       return [
         {
-          ...structuredClone(source),
+          ...cloneNote(source),
           id: crypto.randomUUID(),
           position,
           createdAt: now,
@@ -138,7 +153,7 @@ export const useBoardsStore = defineStore('boards', () => {
     const board = getBoard.value(boardId)
     if (!board) return
     const ids = new Set(selectedNoteIds.value)
-    clipboard.value = structuredClone(board.notes.filter((note) => ids.has(note.id)))
+    clipboard.value = board.notes.filter((note) => ids.has(note.id)).map(cloneNote)
     if (cut) deleteNotes(boardId)
   }
 
@@ -147,13 +162,13 @@ export const useBoardsStore = defineStore('boards', () => {
     if (!board || clipboard.value.length === 0) return
     const now = new Date().toISOString()
     const copies = clipboard.value.map((note) => ({
-      ...structuredClone(note),
+      ...cloneNote(note),
       id: crypto.randomUUID(),
       position: { x: note.position.x + 32, y: note.position.y + 32 },
       createdAt: now,
       updatedAt: now,
     }))
-    clipboard.value = structuredClone(copies)
+    clipboard.value = copies.map(cloneNote)
     board.notes.push(...copies)
     board.updatedAt = now
     selectedNoteIds.value = copies.map((note) => note.id)
