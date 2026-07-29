@@ -1,6 +1,7 @@
 import type { Point } from './types'
 
 interface InputCallbacks {
+  pointerPosition(point: Point): void
   primaryStart(point: Point, modifiers: { additive: boolean; duplicate: boolean }): void
   primaryMove(point: Point): void
   primaryEnd(point: Point): void
@@ -40,6 +41,7 @@ export class InputController {
     this.canvas.focus({ preventScroll: true })
     this.activePointer = event.pointerId
     this.previousPoint = this.getPoint(event)
+    this.callbacks.pointerPosition(this.previousPoint)
     this.canvas.setPointerCapture(event.pointerId)
 
     if (event.button === 2) {
@@ -58,8 +60,9 @@ export class InputController {
   }
 
   private handlePointerMove = (event: PointerEvent) => {
-    if (event.pointerId !== this.activePointer) return
     const point = this.getPoint(event)
+    this.callbacks.pointerPosition(point)
+    if (event.pointerId !== this.activePointer) return
     if (this.mode === 'pan') {
       this.callbacks.pan({
         x: point.x - this.previousPoint.x,

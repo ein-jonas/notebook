@@ -34,6 +34,7 @@ export class BoardRenderer {
   private selectedIds: string[] = []
   private drag: DragState | null = null
   private selection: SelectionState | null = null
+  private pointerPosition: Point = { x: 220, y: 180 }
   private readonly renderFrame = () => {
     this.syncEditorPosition()
     this.app.render()
@@ -65,6 +66,9 @@ export class BoardRenderer {
       },
     })
     this.input = new InputController(this.app.canvas, {
+      pointerPosition: (point) => {
+        this.pointerPosition = this.stage.screenToWorld(point)
+      },
       primaryStart: (point, modifiers) => this.handlePrimaryStart(point, modifiers),
       primaryMove: (point) => this.handlePrimaryMove(point),
       primaryEnd: (point) => this.handlePrimaryEnd(point),
@@ -99,6 +103,10 @@ export class BoardRenderer {
 
   resetView() {
     this.stage.setViewport({ x: 0, y: 0, scale: 1 })
+  }
+
+  getPointerPosition(): Point {
+    return { ...this.pointerPosition }
   }
 
   private get center(): Point {

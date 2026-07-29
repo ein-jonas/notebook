@@ -157,14 +157,24 @@ export const useBoardsStore = defineStore('boards', () => {
     if (cut) deleteNotes(boardId)
   }
 
-  function pasteNotes(boardId: string) {
+  function pasteNotes(boardId: string, targetPosition?: { x: number; y: number }) {
     const board = getBoard.value(boardId)
     if (!board || clipboard.value.length === 0) return
     const now = new Date().toISOString()
+    const minX = Math.min(...clipboard.value.map((note) => note.position.x))
+    const maxX = Math.max(...clipboard.value.map((note) => note.position.x + 210))
+    const minY = Math.min(...clipboard.value.map((note) => note.position.y))
+    const maxY = Math.max(...clipboard.value.map((note) => note.position.y + 210))
+    const offset = targetPosition
+      ? {
+          x: targetPosition.x - (minX + maxX) / 2,
+          y: targetPosition.y - (minY + maxY) / 2,
+        }
+      : { x: 32, y: 32 }
     const copies = clipboard.value.map((note) => ({
       ...cloneNote(note),
       id: crypto.randomUUID(),
-      position: { x: note.position.x + 32, y: note.position.y + 32 },
+      position: { x: note.position.x + offset.x, y: note.position.y + offset.y },
       createdAt: now,
       updatedAt: now,
     }))

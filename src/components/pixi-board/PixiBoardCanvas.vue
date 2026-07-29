@@ -80,6 +80,7 @@ defineExpose({
   zoomIn: () => renderer?.zoomIn(),
   zoomOut: () => renderer?.zoomOut(),
   resetView: () => renderer?.resetView(),
+  getPointerPosition: () => renderer?.getPointerPosition(),
   setGridVisible: (visible: boolean) => renderer?.setGridVisible(visible),
 })
 </script>

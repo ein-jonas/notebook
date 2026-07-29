@@ -14,6 +14,7 @@ import { exportBoard } from '@/utils/exportBoard'
 const route = useRoute()
 const router = useRouter()
 const boardsStore = useBoardsStore()
+const boardCanvas = ref<InstanceType<typeof PixiBoardCanvas>>()
 const editingName = ref(false)
 const gridVisible = ref(localStorage.getItem('pinboard.grid-visible') !== 'false')
 
@@ -58,7 +59,7 @@ function handleKeyboard(event: KeyboardEvent) {
     boardsStore.copyNotes(boardId.value, true)
   } else if (modifier && event.key.toLowerCase() === 'v') {
     event.preventDefault()
-    boardsStore.pasteNotes(boardId.value)
+    boardsStore.pasteNotes(boardId.value, boardCanvas.value?.getPointerPosition())
   }
 }
 
@@ -152,6 +153,7 @@ onBeforeUnmount(() => {
 
     <section class="workspace">
       <PixiBoardCanvas
+        ref="boardCanvas"
         :notes="board.notes"
         :selected-ids="boardsStore.selectedNoteIds"
         :editing-id="boardsStore.editingNoteId"
