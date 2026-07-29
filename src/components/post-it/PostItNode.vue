@@ -94,7 +94,7 @@ watch(
     ></textarea>
     <button
       v-else
-      class="post-it__title post-it__title-button nodrag"
+      class="post-it__title post-it__title-button"
       type="button"
       title="Titel bearbeiten"
       @click.stop="handleTitleClick"
