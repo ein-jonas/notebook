@@ -163,7 +163,6 @@ onBeforeUnmount(() => {
         @selection-change="boardsStore.selectNotes"
         @move="(noteId, position) => boardsStore.updateNote(boardId, noteId, { position })"
         @add="boardsStore.addNote(boardId, $event)"
-        @duplicate="boardsStore.duplicateNotes(boardId, $event, 0)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
         @edit-started="boardsStore.startTitleEditing($event)"
         @edit-finished="boardsStore.stopTitleEditing"
