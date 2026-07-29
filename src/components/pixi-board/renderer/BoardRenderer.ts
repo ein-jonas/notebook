@@ -166,7 +166,11 @@ export class BoardRenderer {
           y: position.y + snap.delta.y,
         },
       }))
-      this.stage.moveNotes(this.drag.preview)
+      if (this.drag.duplicate) {
+        this.stage.showDuplicatePreview(this.notes, this.drag.preview)
+      } else {
+        this.stage.moveNotes(this.drag.preview)
+      }
       this.stage.showHelperLines(snap.lines)
     } else if (this.selection) {
       this.selection.end = point
@@ -186,6 +190,7 @@ export class BoardRenderer {
         }
       }
       this.drag = null
+      this.stage.hideDuplicatePreview()
       this.stage.hideHelperLines()
       return
     }

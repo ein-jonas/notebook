@@ -15,11 +15,19 @@ export class BoardStage {
   readonly helperLines = new HelperLines()
   readonly selection = new SelectionLayer()
   private readonly noteLayer = new Container()
+  private readonly duplicatePreviewLayer = new Container()
   private readonly noteViews = new Map<string, PostItView>()
+  private readonly duplicatePreviews = new Map<string, PostItView>()
   private viewport: Viewport = { x: 0, y: 0, scale: 1 }
 
   constructor() {
-    this.world.addChild(this.grid, this.noteLayer, this.helperLines, this.selection)
+    this.world.addChild(
+      this.grid,
+      this.noteLayer,
+      this.duplicatePreviewLayer,
+      this.helperLines,
+      this.selection,
+    )
     this.root.addChild(this.world)
   }
 
@@ -105,6 +113,38 @@ export class BoardStage {
     })
   }
 
+  showDuplicatePreview(notes: PostIt[], positions: Array<{ id: string; position: Point }>) {
+    const notesById = new Map(notes.map((note) => [note.id, note]))
+    const visibleIds = new Set(positions.map(({ id }) => id))
+    this.duplicatePreviews.forEach((view, id) => {
+      if (!visibleIds.has(id)) {
+        this.duplicatePreviewLayer.removeChild(view)
+        view.destroy({ children: true })
+        this.duplicatePreviews.delete(id)
+      }
+    })
+
+    positions.forEach(({ id, position }) => {
+      const source = notesById.get(id)
+      if (!source) return
+      let preview = this.duplicatePreviews.get(id)
+      if (!preview) {
+        preview = new PostItView(source)
+        preview.alpha = 0.55
+        this.duplicatePreviews.set(id, preview)
+        this.duplicatePreviewLayer.addChild(preview)
+      }
+      preview.update({ ...source, position })
+      preview.setSelected(false)
+    })
+  }
+
+  hideDuplicatePreview() {
+    this.duplicatePreviews.forEach((view) => view.destroy({ children: true }))
+    this.duplicatePreviewLayer.removeChildren()
+    this.duplicatePreviews.clear()
+  }
+
   showHelperLines(lines: SnapLine[]) {
     this.helperLines.show(lines)
   }
@@ -114,6 +154,7 @@ export class BoardStage {
   }
 
   destroy() {
+    this.hideDuplicatePreview()
     this.root.destroy({ children: true })
     this.noteViews.clear()
   }
