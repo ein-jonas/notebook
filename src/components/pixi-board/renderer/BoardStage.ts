@@ -50,6 +50,10 @@ export class BoardStage {
     this.noteViews.forEach((view, id) => view.setSelected(selected.has(id)))
   }
 
+  setEditing(noteId: string | null) {
+    this.noteViews.forEach((view, id) => view.setEditing(id === noteId))
+  }
+
   setViewport(viewport: Viewport) {
     this.viewport = viewport
     this.world.position.set(viewport.x, viewport.y)

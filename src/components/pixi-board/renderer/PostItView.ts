@@ -65,6 +65,10 @@ export class PostItView extends Container {
     }
   }
 
+  setEditing(editing: boolean) {
+    this.title.visible = !editing
+  }
+
   containsPoint(x: number, y: number) {
     return x >= this.x && x <= this.x + POST_IT_SIZE && y >= this.y && y <= this.y + POST_IT_SIZE
   }

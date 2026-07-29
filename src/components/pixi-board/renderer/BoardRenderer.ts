@@ -57,7 +57,10 @@ export class BoardRenderer {
     this.host.appendChild(this.app.canvas)
     this.editor = new TextEditorOverlay(this.host, {
       commit: (noteId, title) => this.events.titleChange(noteId, title),
-      close: () => this.events.editChange(null),
+      close: () => {
+        this.stage.setEditing(null)
+        this.events.editChange(null)
+      },
     })
     this.input = new InputController(this.app.canvas, {
       primaryStart: (point, additive) => this.handlePrimaryStart(point, additive),
@@ -75,6 +78,7 @@ export class BoardRenderer {
     this.notes = state.notes
     this.selectedIds = [...state.selectedIds]
     this.stage.setNotes(state.notes, state.selectedIds)
+    this.stage.setEditing(state.editingId)
     this.stage.grid.setVisible(state.gridVisible)
     this.setEditingId(state.editingId, state.selectTitleOnEdit)
   }
@@ -215,6 +219,7 @@ export class BoardRenderer {
 
   private setEditingId(noteId: string | null, selectAll: boolean) {
     if (noteId === this.editor?.activeId) return
+    this.stage.setEditing(noteId)
     if (!noteId) {
       this.editor?.close(true)
       return
@@ -225,6 +230,7 @@ export class BoardRenderer {
 
   private openEditor(note: PostIt, selectAll: boolean, value = note.title) {
     this.setSelection([note.id])
+    this.stage.setEditing(note.id)
     const screenPosition = this.stage.worldToScreen(note.position)
     this.editor?.open(
       note.id,
