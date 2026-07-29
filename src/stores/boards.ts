@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { localBoardRepository } from '@/services/localBoardRepository'
-import { NOTE_COLORS, type Board, type PostIt } from '@/types/board'
+import { NOTE_COLORS, type Board, type NoteColor, type PostIt } from '@/types/board'
 
 function cloneNote(note: PostIt): PostIt {
   return {
@@ -24,6 +24,7 @@ export const useBoardsStore = defineStore('boards', () => {
   const selectedNoteIds = ref<string[]>([])
   const editingNoteId = ref<string | null>(null)
   const selectTitleOnEdit = ref(false)
+  const lastSelectedColor = ref<NoteColor>(NOTE_COLORS[0])
   const clipboard = ref<PostIt[]>([])
 
   watch(boards, (value) => localBoardRepository.save(value), { deep: true })
@@ -58,7 +59,7 @@ export const useBoardsStore = defineStore('boards', () => {
       id: crypto.randomUUID(),
       title: 'Neue Idee',
       details: '',
-      color: NOTE_COLORS[board.notes.length % NOTE_COLORS.length],
+      color: lastSelectedColor.value,
       priority: 'medium',
       status: 'open',
       dueDate: '',
@@ -78,6 +79,9 @@ export const useBoardsStore = defineStore('boards', () => {
     const note = board?.notes.find((item) => item.id === noteId)
     if (!board || !note) return
     Object.assign(note, patch, { updatedAt: new Date().toISOString() })
+    if (patch.color && selectedNoteIds.value.includes(noteId)) {
+      lastSelectedColor.value = patch.color
+    }
     board.updatedAt = note.updatedAt
   }
 
@@ -102,6 +106,11 @@ export const useBoardsStore = defineStore('boards', () => {
       nextIds.length === selectedNoteIds.value.length &&
       nextIds.every((noteId) => selectedNoteIds.value.includes(noteId))
     if (!unchanged) selectedNoteIds.value = nextIds
+    const lastSelectedId = nextIds.at(-1)
+    const lastSelectedNote = boards.value
+      .flatMap((board) => board.notes)
+      .find((note) => note.id === lastSelectedId)
+    if (lastSelectedNote) lastSelectedColor.value = lastSelectedNote.color
     if (!selectedNoteIds.value.includes(editingNoteId.value ?? '')) stopTitleEditing()
   }
 
@@ -111,6 +120,8 @@ export const useBoardsStore = defineStore('boards', () => {
     }
     editingNoteId.value = noteId
     selectTitleOnEdit.value = selectAll
+    const note = boards.value.flatMap((board) => board.notes).find((item) => item.id === noteId)
+    if (note) lastSelectedColor.value = note.color
   }
 
   function stopTitleEditing() {
