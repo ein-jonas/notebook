@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import DatePicker from 'primevue/datepicker'
+import { VueDatePicker } from '@vuepic/vue-datepicker'
 import { computed, onBeforeUnmount, watch } from 'vue'
+import '@vuepic/vue-datepicker/dist/main.css'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
@@ -22,6 +23,11 @@ function commonValue<Key extends keyof PostIt>(key: Key): PostIt[Key] | '' {
   const first = props.notes[0]?.[key]
   return props.notes.every((item) => item[key] === first) ? (first ?? '') : ''
 }
+
+const dateValue = computed<string | null>({
+  get: () => commonValue('dueDate') || null,
+  set: (value) => emit('update', { dueDate: value ?? '' }),
+})
 
 const editor = useEditor({
   content: note.value?.details ?? '',
@@ -114,23 +120,16 @@ onBeforeUnmount(() => editor.value?.destroy())
 
       <label class="field">
         <span>Fällig am</span>
-        <DatePicker
-          :model-value="commonValue('dueDate') || null"
-          update-model-type="string"
-          date-format="dd.mm.yy"
-          show-icon
-          show-button-bar
-          fluid
+        <VueDatePicker
+          v-model="dateValue"
+          model-type="yyyy-MM-dd"
+          format="dd.MM.yyyy"
+          locale="de"
+          :enable-time-picker="false"
+          :auto-apply="true"
+          :clearable="true"
           placeholder="Datum wählen"
-          @update:model-value="emit('update', { dueDate: String($event ?? '') })"
-        >
-          <template #buttonbar="{ todayCallback, clearCallback }">
-            <div class="date-actions">
-              <button type="button" @click="clearCallback">Löschen</button>
-              <button type="button" @click="todayCallback">Heute</button>
-            </div>
-          </template>
-        </DatePicker>
+        />
       </label>
 
       <div v-if="!isMultiple" class="field">
@@ -241,8 +240,7 @@ onBeforeUnmount(() => editor.value?.destroy())
 
 textarea,
 select,
-input,
-:deep(.p-datepicker-input) {
+input {
   box-sizing: border-box;
   width: 100%;
   padding: 11px 12px;
@@ -253,37 +251,23 @@ input,
   background: white;
 }
 
-:deep(.p-datepicker) {
+:deep(.dp__main) {
   width: 100%;
+  --dp-font-family: var(--font-body);
+  --dp-primary-color: var(--accent);
+  --dp-border-color: var(--line);
+  --dp-border-radius: 10px;
 }
 
-:deep(.p-datepicker-input) {
+:deep(.dp__input) {
+  min-height: 44px;
   border-color: var(--line);
-  border-radius: 10px 0 0 10px;
+  border-radius: 10px;
   box-shadow: none;
 }
 
-:deep(.p-datepicker-dropdown) {
-  border-color: var(--line);
-  color: var(--accent);
-  background: var(--surface-muted);
-}
-
-.date-actions {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-}
-
-.date-actions button {
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 700;
-  background: transparent;
-  cursor: pointer;
+:deep(.dp__input_focus) {
+  border-color: var(--accent);
 }
 
 textarea {
