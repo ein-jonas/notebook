@@ -141,6 +141,7 @@ function handleUpdateTitle(noteId: string, title: string) {
     class="canvas"
     :class="{ 'canvas--grid': gridVisible }"
     @dblclick.capture="handleCanvasDoubleClick"
+    @contextmenu.prevent
   >
     <VueFlow
       v-model:nodes="flowNodes"
@@ -148,6 +149,7 @@ function handleUpdateTitle(noteId: string, title: string) {
       :max-zoom="2"
       :default-viewport="{ x: 0, y: 0, zoom: 1 }"
       :zoom-on-double-click="false"
+      :pan-on-drag="[2]"
       :multi-selection-key-code="['Control', 'Meta']"
       :selection-key-code="null"
       fit-view-on-init
@@ -232,7 +234,11 @@ function handleUpdateTitle(noteId: string, title: string) {
 }
 
 :deep(.vue-flow__pane) {
-  cursor: crosshair;
+  cursor: default;
+}
+
+:deep(.vue-flow__pane:active) {
+  cursor: grabbing;
 }
 
 :deep(.vue-flow__node) {
