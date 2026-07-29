@@ -4,8 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
-import BoardCanvas from '@/components/board-canvas/BoardCanvas.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
+import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
 import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
 import { useBoardsStore } from '@/stores/boards'
 import { exportBoard } from '@/utils/exportBoard'
@@ -58,21 +58,12 @@ function handleKeyboard(event: KeyboardEvent) {
   } else if (modifier && event.key.toLowerCase() === 'v') {
     event.preventDefault()
     boardsStore.pasteNotes(boardId.value)
-  } else if (
-    !modifier &&
-    !event.altKey &&
-    event.key.length === 1 &&
-    selectedNotes.value.length === 1
-  ) {
-    event.preventDefault()
-    const note = selectedNotes.value[0]
-    boardsStore.updateNote(boardId.value, note.id, { title: event.key })
-    boardsStore.startTitleEditing(note.id)
   }
 }
 
 function handlePointerDown(event: PointerEvent) {
   const target = event.target as HTMLElement
+  if (target.closest('.pixi-title-editor')) return
   if (boardsStore.editingNoteId && !target.closest('.post-it')) {
     boardsStore.stopTitleEditing()
   }
@@ -111,6 +102,18 @@ function arrangeSelectionAsTable() {
 
 function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) {
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
+}
+
+function handleRendererMove(positions: Array<{ id: string; position: { x: number; y: number } }>) {
+  positions.forEach(({ id, position }) => boardsStore.updateNote(boardId.value, id, { position }))
+}
+
+function handleRendererEdit(noteId: string | null) {
+  if (noteId) {
+    boardsStore.startTitleEditing(noteId)
+  } else {
+    boardsStore.stopTitleEditing()
+  }
 }
 
 onMounted(() => {
@@ -154,19 +157,17 @@ onBeforeUnmount(() => {
     </header>
 
     <section class="workspace">
-      <BoardCanvas
+      <PixiBoardCanvas
         :notes="board.notes"
         :selected-ids="boardsStore.selectedNoteIds"
         :editing-id="boardsStore.editingNoteId"
         :select-title-on-edit="boardsStore.selectTitleOnEdit"
         :grid-visible="gridVisible"
         @selection-change="boardsStore.selectNotes"
-        @move="(noteId, position) => boardsStore.updateNote(boardId, noteId, { position })"
+        @move="handleRendererMove"
         @add="boardsStore.addNote(boardId, $event)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
-        @edit-started="boardsStore.startTitleEditing($event)"
-        @edit-finished="boardsStore.stopTitleEditing"
-        @canvas-click="boardsStore.stopTitleEditing"
+        @edit-change="handleRendererEdit"
         @toggle-grid="gridVisible = !gridVisible"
       />
       <Transition name="toolbar">

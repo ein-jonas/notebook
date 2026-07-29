@@ -1,0 +1,255 @@
+import { Application } from 'pixi.js'
+
+import type { PostIt } from '@/types/board'
+
+import { BoardStage } from './BoardStage'
+import { InputController } from './InputController'
+import { RenderLoop } from './RenderLoop'
+import { SnapEngine } from './SnapEngine'
+import { TextEditorOverlay } from './TextEditorOverlay'
+import type { Point, RendererEvents, RendererState } from './types'
+
+interface DragState {
+  start: Point
+  origins: Map<string, Point>
+  preview: Array<{ id: string; position: Point }>
+  moved: boolean
+}
+
+interface SelectionState {
+  start: Point
+  end: Point
+  additive: boolean
+}
+
+export class BoardRenderer {
+  private readonly app = new Application()
+  private readonly stage = new BoardStage()
+  private readonly snapEngine = new SnapEngine()
+  private readonly loop = RenderLoop.getInstance()
+  private input: InputController | null = null
+  private editor: TextEditorOverlay | null = null
+  private notes: PostIt[] = []
+  private selectedIds: string[] = []
+  private drag: DragState | null = null
+  private selection: SelectionState | null = null
+  private readonly renderFrame = () => {
+    this.syncEditorPosition()
+    this.app.render()
+  }
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly events: RendererEvents,
+  ) {}
+
+  async init() {
+    await this.app.init({
+      resizeTo: this.host,
+      preference: 'webgl',
+      antialias: true,
+      autoStart: false,
+      autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio, 2),
+      background: '#f3f0e7',
+    })
+    this.app.stage.addChild(this.stage.root)
+    this.host.appendChild(this.app.canvas)
+    this.editor = new TextEditorOverlay(this.host, {
+      commit: (noteId, title) => this.events.titleChange(noteId, title),
+      close: () => this.events.editChange(null),
+    })
+    this.input = new InputController(this.app.canvas, {
+      primaryStart: (point, additive) => this.handlePrimaryStart(point, additive),
+      primaryMove: (point) => this.handlePrimaryMove(point),
+      primaryEnd: (point) => this.handlePrimaryEnd(point),
+      pan: (delta) => this.panBy(delta),
+      zoom: (point, delta) => this.zoomAt(point, delta),
+      doubleClick: (point) => this.handleDoubleClick(point),
+      textInput: (value) => this.handleTextInput(value),
+    })
+    this.loop.add(this.renderFrame)
+  }
+
+  setState(state: RendererState) {
+    this.notes = state.notes
+    this.selectedIds = [...state.selectedIds]
+    this.stage.setNotes(state.notes, state.selectedIds)
+    this.stage.grid.setVisible(state.gridVisible)
+    this.setEditingId(state.editingId, state.selectTitleOnEdit)
+  }
+
+  setGridVisible(visible: boolean) {
+    this.stage.grid.setVisible(visible)
+  }
+
+  zoomIn() {
+    this.zoomAt(this.center, -240)
+  }
+
+  zoomOut() {
+    this.zoomAt(this.center, 240)
+  }
+
+  resetView() {
+    this.stage.setViewport({ x: 0, y: 0, scale: 1 })
+  }
+
+  private get center(): Point {
+    return { x: this.host.clientWidth / 2, y: this.host.clientHeight / 2 }
+  }
+
+  private handlePrimaryStart(screenPoint: Point, additive: boolean) {
+    const point = this.stage.screenToWorld(screenPoint)
+    const hit = this.stage.findNoteAt(point)
+    if (hit) {
+      const ids = this.selectedIds.includes(hit.noteId)
+        ? this.selectedIds
+        : additive
+          ? [...this.selectedIds, hit.noteId]
+          : [hit.noteId]
+      this.setSelection(ids)
+      const selected = new Set(ids)
+      this.drag = {
+        start: point,
+        origins: new Map(
+          this.notes
+            .filter((note) => selected.has(note.id))
+            .map((note) => [note.id, { ...note.position }]),
+        ),
+        preview: [],
+        moved: false,
+      }
+      return
+    }
+
+    if (this.editor?.activeId) this.events.editChange(null)
+    if (!additive) this.setSelection([])
+    this.selection = { start: point, end: point, additive }
+    this.stage.selection.drawSelection(point, point)
+  }
+
+  private handlePrimaryMove(screenPoint: Point) {
+    const point = this.stage.screenToWorld(screenPoint)
+    if (this.drag) {
+      const delta = { x: point.x - this.drag.start.x, y: point.y - this.drag.start.y }
+      if (Math.abs(delta.x) + Math.abs(delta.y) > 2) this.drag.moved = true
+      const proposed = [...this.drag.origins].map(([id, origin]) => ({
+        id,
+        position: { x: origin.x + delta.x, y: origin.y + delta.y },
+      }))
+      const movingIds = new Set(proposed.map(({ id }) => id))
+      const stationary = this.notes.filter((note) => !movingIds.has(note.id))
+      const snap = this.snapEngine.calculate(proposed, stationary)
+      this.drag.preview = proposed.map(({ id, position }) => ({
+        id,
+        position: {
+          x: position.x + snap.delta.x,
+          y: position.y + snap.delta.y,
+        },
+      }))
+      this.stage.moveNotes(this.drag.preview)
+      this.stage.showHelperLines(snap.lines)
+    } else if (this.selection) {
+      this.selection.end = point
+      this.stage.selection.drawSelection(this.selection.start, point)
+    }
+  }
+
+  private handlePrimaryEnd(screenPoint: Point) {
+    if (this.drag) {
+      if (this.drag.moved && this.drag.preview.length > 0) {
+        this.events.notesMove(this.drag.preview)
+      }
+      this.drag = null
+      this.stage.hideHelperLines()
+      return
+    }
+    if (this.selection) {
+      this.selection.end = this.stage.screenToWorld(screenPoint)
+      const ids = this.stage.selectInRect(this.selection.start, this.selection.end)
+      this.setSelection(this.selection.additive ? [...new Set([...this.selectedIds, ...ids])] : ids)
+      this.stage.selection.hide()
+      this.selection = null
+    }
+  }
+
+  private handleDoubleClick(screenPoint: Point) {
+    const point = this.stage.screenToWorld(screenPoint)
+    const hit = this.stage.findNoteAt(point)
+    if (hit) {
+      const note = this.notes.find((item) => item.id === hit.noteId)
+      if (note) this.openEditor(note, false)
+    } else {
+      this.events.noteAdd({ x: point.x - 105, y: point.y - 105 })
+    }
+  }
+
+  private handleTextInput(value: string) {
+    if (this.selectedIds.length !== 1) return
+    const note = this.notes.find((item) => item.id === this.selectedIds[0])
+    if (note) this.openEditor(note, false, value)
+  }
+
+  private setSelection(ids: string[]) {
+    this.selectedIds = [...new Set(ids)]
+    this.stage.setSelected(this.selectedIds)
+    this.events.selectionChange(this.selectedIds)
+  }
+
+  private panBy(delta: Point) {
+    const viewport = this.stage.getViewport()
+    this.stage.setViewport({ ...viewport, x: viewport.x + delta.x, y: viewport.y + delta.y })
+  }
+
+  private zoomAt(screenPoint: Point, delta: number) {
+    const viewport = this.stage.getViewport()
+    const before = this.stage.screenToWorld(screenPoint)
+    const scale = Math.min(2.5, Math.max(0.25, viewport.scale * Math.exp(-delta * 0.001)))
+    this.stage.setViewport({
+      scale,
+      x: screenPoint.x - before.x * scale,
+      y: screenPoint.y - before.y * scale,
+    })
+  }
+
+  private setEditingId(noteId: string | null, selectAll: boolean) {
+    if (noteId === this.editor?.activeId) return
+    if (!noteId) {
+      this.editor?.close(true)
+      return
+    }
+    const note = this.notes.find((item) => item.id === noteId)
+    if (note) this.openEditor(note, selectAll)
+  }
+
+  private openEditor(note: PostIt, selectAll: boolean, value = note.title) {
+    this.setSelection([note.id])
+    const screenPosition = this.stage.worldToScreen(note.position)
+    this.editor?.open(
+      note.id,
+      value,
+      note.position,
+      screenPosition,
+      this.stage.getViewport().scale,
+      selectAll,
+    )
+    this.events.editChange(note.id)
+  }
+
+  private syncEditorPosition() {
+    if (!this.editor?.activeId) return
+    this.editor.reposition(
+      this.stage.worldToScreen(this.editor.position),
+      this.stage.getViewport().scale,
+    )
+  }
+
+  destroy() {
+    this.loop.remove(this.renderFrame)
+    this.input?.destroy()
+    this.editor?.destroy()
+    this.stage.destroy()
+    this.app.destroy(true, { children: true })
+  }
+}

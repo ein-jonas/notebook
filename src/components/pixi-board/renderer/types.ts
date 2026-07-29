@@ -23,6 +23,7 @@ export interface RendererState {
   notes: PostIt[]
   selectedIds: string[]
   editingId: string | null
+  selectTitleOnEdit: boolean
   gridVisible: boolean
 }
 

@@ -1,0 +1,167 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
+import type { Point } from '@/components/pixi-board/renderer/types'
+import type { PostIt } from '@/types/board'
+
+const props = defineProps<{
+  notes: PostIt[]
+  selectedIds: string[]
+  editingId: string | null
+  selectTitleOnEdit: boolean
+  gridVisible: boolean
+}>()
+
+const emit = defineEmits<{
+  selectionChange: [noteIds: string[]]
+  move: [positions: Array<{ id: string; position: Point }>]
+  add: [position: Point]
+  updateTitle: [noteId: string, title: string]
+  editChange: [noteId: string | null]
+  toggleGrid: []
+}>()
+
+const host = ref<HTMLElement>()
+let renderer: BoardRenderer | null = null
+let destroyed = false
+
+function syncState() {
+  renderer?.setState({
+    notes: props.notes,
+    selectedIds: props.selectedIds,
+    editingId: props.editingId,
+    selectTitleOnEdit: props.selectTitleOnEdit,
+    gridVisible: props.gridVisible,
+  })
+}
+
+watch(
+  () =>
+    [
+      props.notes,
+      props.selectedIds,
+      props.editingId,
+      props.selectTitleOnEdit,
+      props.gridVisible,
+    ] as const,
+  syncState,
+  { deep: true },
+)
+
+onMounted(async () => {
+  if (!host.value) return
+  const instance = new BoardRenderer(host.value, {
+    selectionChange: (noteIds) => emit('selectionChange', noteIds),
+    notesMove: (positions) => emit('move', positions),
+    noteAdd: (position) => emit('add', position),
+    titleChange: (noteId, title) => emit('updateTitle', noteId, title),
+    editChange: (noteId) => emit('editChange', noteId),
+  })
+  renderer = instance
+  await instance.init()
+  if (destroyed) {
+    instance.destroy()
+    return
+  }
+  syncState()
+})
+
+onBeforeUnmount(() => {
+  destroyed = true
+  renderer?.destroy()
+  renderer = null
+})
+
+defineExpose({
+  zoomIn: () => renderer?.zoomIn(),
+  zoomOut: () => renderer?.zoomOut(),
+  resetView: () => renderer?.resetView(),
+  setGridVisible: (visible: boolean) => renderer?.setGridVisible(visible),
+})
+</script>
+
+<template>
+  <div ref="host" class="pixi-board">
+    <p v-if="notes.length === 0" class="pixi-board__empty">
+      Doppelklick auf die Fläche – und die erste Idee ist da.
+    </p>
+    <div class="pixi-board__zoom">
+      <BaseIconButton label="Verkleinern" @click="renderer?.zoomOut()">−</BaseIconButton>
+      <BaseIconButton label="Ansicht zurücksetzen" @click="renderer?.resetView()">⌂</BaseIconButton>
+      <BaseIconButton label="Vergrößern" @click="renderer?.zoomIn()">＋</BaseIconButton>
+    </div>
+    <div class="pixi-board__grid">
+      <BaseIconButton
+        :label="gridVisible ? 'Raster ausblenden' : 'Raster einblenden'"
+        @click="emit('toggleGrid')"
+      >
+        <span class="grid-icon" :class="{ 'grid-icon--off': !gridVisible }"></span>
+      </BaseIconButton>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.pixi-board {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #f3f0e7;
+}
+
+.pixi-board :deep(canvas) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.pixi-board__empty {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  max-width: 340px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.pixi-board__zoom,
+.pixi-board__grid {
+  position: absolute;
+  z-index: 20;
+  bottom: 18px;
+  display: flex;
+  gap: 6px;
+}
+
+.pixi-board__zoom {
+  left: 18px;
+}
+
+.pixi-board__grid {
+  right: 18px;
+}
+
+.grid-icon {
+  width: 18px;
+  height: 18px;
+  background-image: radial-gradient(currentColor 1.5px, transparent 1.5px);
+  background-size: 6px 6px;
+}
+
+.grid-icon--off {
+  opacity: 0.35;
+}
+</style>
