@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { VueFlow, useVueFlow, type Node, type NodeChange, type NodeDragEvent } from '@vue-flow/core'
 import { nextTick, ref, watch } from 'vue'
@@ -122,19 +121,23 @@ function handleUpdateTitle(noteId: string, title: string) {
 </script>
 
 <template>
-  <div class="canvas" @dblclick.capture="handleCanvasDoubleClick">
+  <div
+    class="canvas"
+    :class="{ 'canvas--grid': gridVisible }"
+    @dblclick.capture="handleCanvasDoubleClick"
+  >
     <VueFlow
       v-model:nodes="flowNodes"
       :min-zoom="0.25"
       :max-zoom="2"
       :default-viewport="{ x: 0, y: 0, zoom: 1 }"
+      :zoom-on-double-click="false"
       :multi-selection-key-code="['Control', 'Meta', 'Shift']"
       selection-key-code="Shift"
       fit-view-on-init
       @nodes-change="handleNodesChange"
       @node-drag-stop="handleDragStop"
     >
-      <Background v-if="gridVisible" :gap="28" :size="1.4" color="#c8c3b6" />
       <Controls position="bottom-left" />
       <template #node-postIt="nodeProps">
         <PostItNode
@@ -171,6 +174,11 @@ function handleUpdateTitle(noteId: string, title: string) {
   min-height: 0;
   overflow: hidden;
   background: #f3f0e7;
+}
+
+.canvas--grid {
+  background-image: radial-gradient(#c8c3b6 1.4px, transparent 1.4px);
+  background-size: 28px 28px;
 }
 
 .canvas__empty {
