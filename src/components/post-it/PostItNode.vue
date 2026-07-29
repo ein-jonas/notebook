@@ -23,11 +23,9 @@ watch(
   (value) => (draftTitle.value = value),
 )
 
-async function startEditing(selectAll = false) {
+async function enterEditing(selectAll = false) {
   editing.value = true
   draftTitle.value = note.value.title
-  emit('select', note.value.id)
-  emit('editStarted', note.value.id)
   await nextTick()
   titleInput.value?.focus()
   if (selectAll) {
@@ -36,6 +34,11 @@ async function startEditing(selectAll = false) {
     const end = draftTitle.value.length
     titleInput.value?.setSelectionRange(end, end)
   }
+}
+
+function requestEditing() {
+  if (!props.selected) emit('select', note.value.id)
+  emit('editStarted', note.value.id)
 }
 
 function finishEditing() {
@@ -53,7 +56,7 @@ function cancelEditing() {
 
 function handleTitleClick() {
   if (props.selected) {
-    void startEditing()
+    requestEditing()
   } else {
     emit('select', note.value.id)
   }
@@ -62,7 +65,7 @@ function handleTitleClick() {
 watch(
   () => props.data.editing,
   (value) => {
-    if (value && !editing.value) void startEditing(props.data.selectTitleOnEdit)
+    if (value && !editing.value) void enterEditing(props.data.selectTitleOnEdit)
     if (!value && editing.value) finishEditing()
   },
   { immediate: true },
@@ -77,7 +80,7 @@ watch(
     tabindex="0"
     :aria-label="`${note.title} öffnen`"
     @keydown.enter.stop="emit('select', note.id)"
-    @dblclick.stop="startEditing()"
+    @dblclick.stop="requestEditing"
   >
     <span class="post-it__pin" aria-hidden="true"></span>
     <textarea
@@ -88,6 +91,7 @@ watch(
       maxlength="120"
       aria-label="Titel des Post-its"
       @click.stop
+      @dblclick.stop
       @keydown.enter.exact.prevent="finishEditing"
       @keydown.esc.prevent="cancelEditing"
       @blur="finishEditing"

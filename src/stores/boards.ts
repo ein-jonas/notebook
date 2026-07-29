@@ -82,12 +82,18 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function selectNotes(noteIds: string[]) {
-    selectedNoteIds.value = [...new Set(noteIds)]
+    const nextIds = [...new Set(noteIds)]
+    const unchanged =
+      nextIds.length === selectedNoteIds.value.length &&
+      nextIds.every((noteId) => selectedNoteIds.value.includes(noteId))
+    if (!unchanged) selectedNoteIds.value = nextIds
     if (!selectedNoteIds.value.includes(editingNoteId.value ?? '')) stopTitleEditing()
   }
 
   function startTitleEditing(noteId: string, selectAll = false) {
-    selectedNoteIds.value = [noteId]
+    if (selectedNoteIds.value.length !== 1 || selectedNoteIds.value[0] !== noteId) {
+      selectedNoteIds.value = [noteId]
+    }
     editingNoteId.value = noteId
     selectTitleOnEdit.value = selectAll
   }
