@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
@@ -16,6 +16,7 @@ const emit = defineEmits<{
 
 const note = computed(() => props.notes[0])
 const isMultiple = computed(() => props.notes.length > 1)
+const titleDraft = ref(note.value?.title ?? '')
 
 function commonValue<Key extends keyof PostIt>(key: Key): PostIt[Key] | '' {
   const first = props.notes[0]?.[key]
@@ -26,13 +27,33 @@ const editor = useEditor({
   content: note.value?.details ?? '',
   extensions: [StarterKit],
   editorProps: { attributes: { class: 'editor-content' } },
-  onUpdate: ({ editor: currentEditor }) => emit('update', { details: currentEditor.getHTML() }),
+  onBlur: () => commitDetails(),
 })
 
 watch(
   () => note.value?.id,
-  () => editor.value?.commands.setContent(note.value?.details ?? ''),
+  () => {
+    titleDraft.value = note.value?.title ?? ''
+    editor.value?.commands.setContent(note.value?.details ?? '')
+  },
 )
+
+function commitTitle() {
+  if (!note.value || titleDraft.value === note.value.title) return
+  emit('update', { title: titleDraft.value })
+}
+
+function commitDetails() {
+  if (!note.value || !editor.value) return
+  const details = editor.value.getHTML()
+  if (details !== note.value.details) emit('update', { details })
+}
+
+function closePanel() {
+  commitTitle()
+  commitDetails()
+  emit('close')
+}
 
 onBeforeUnmount(() => editor.value?.destroy())
 </script>
@@ -46,18 +67,13 @@ onBeforeUnmount(() => editor.value?.destroy())
         </span>
         <h2>{{ isMultiple ? 'Auswahl bearbeiten' : 'Notiz bearbeiten' }}</h2>
       </div>
-      <BaseIconButton label="Seitenpanel schließen" @click="emit('close')">×</BaseIconButton>
+      <BaseIconButton label="Seitenpanel schließen" @click="closePanel">×</BaseIconButton>
     </header>
 
     <div class="panel__body">
       <label v-if="!isMultiple && note" class="field">
         <span>Titel</span>
-        <textarea
-          :value="note.title"
-          rows="3"
-          maxlength="120"
-          @input="emit('update', { title: ($event.target as HTMLTextAreaElement).value })"
-        ></textarea>
+        <textarea v-model="titleDraft" rows="3" maxlength="120" @blur="commitTitle"></textarea>
       </label>
 
       <fieldset class="field">
@@ -117,7 +133,7 @@ onBeforeUnmount(() => editor.value?.destroy())
           type="date"
           :value="commonValue('dueDate')"
           aria-label="Fälligkeitsdatum"
-          @input="emit('update', { dueDate: ($event.target as HTMLInputElement).value })"
+          @change="emit('update', { dueDate: ($event.target as HTMLInputElement).value })"
         />
       </label>
 
@@ -147,7 +163,7 @@ onBeforeUnmount(() => editor.value?.destroy())
       <BaseButton variant="danger" @click="emit('delete')">
         {{ isMultiple ? `${notes.length} Post-its löschen` : 'Post-it löschen' }}
       </BaseButton>
-      <BaseButton variant="primary" @click="emit('close')">Fertig</BaseButton>
+      <BaseButton variant="primary" @click="closePanel">Fertig</BaseButton>
     </footer>
   </aside>
 </template>
