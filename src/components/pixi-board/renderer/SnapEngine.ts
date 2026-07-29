@@ -1,0 +1,69 @@
+import { POST_IT_SIZE } from './PostItView'
+import type { Point, SnapLine, SnapResult } from './types'
+
+interface SnapNote {
+  id: string
+  position: Point
+}
+
+const SNAP_DISTANCE = 14
+
+function anchors(position: Point) {
+  return {
+    x: [position.x, position.x + POST_IT_SIZE / 2, position.x + POST_IT_SIZE],
+    y: [position.y, position.y + POST_IT_SIZE / 2, position.y + POST_IT_SIZE],
+  }
+}
+
+export class SnapEngine {
+  calculate(moving: SnapNote[], stationary: SnapNote[]): SnapResult {
+    let bestX = SNAP_DISTANCE + 1
+    let bestY = SNAP_DISTANCE + 1
+    let deltaX = 0
+    let deltaY = 0
+    let xLine: SnapLine | null = null
+    let yLine: SnapLine | null = null
+
+    moving.forEach((source) => {
+      stationary.forEach((target) => {
+        const sourceAnchors = anchors(source.position)
+        const targetAnchors = anchors(target.position)
+        sourceAnchors.x.forEach((sourceX) => {
+          targetAnchors.x.forEach((targetX) => {
+            const distance = targetX - sourceX
+            if (Math.abs(distance) <= SNAP_DISTANCE && Math.abs(distance) < bestX) {
+              bestX = Math.abs(distance)
+              deltaX = distance
+              xLine = {
+                axis: 'x',
+                value: targetX,
+                from: Math.min(source.position.y, target.position.y) - 24,
+                to: Math.max(source.position.y, target.position.y) + POST_IT_SIZE + 24,
+              }
+            }
+          })
+        })
+        sourceAnchors.y.forEach((sourceY) => {
+          targetAnchors.y.forEach((targetY) => {
+            const distance = targetY - sourceY
+            if (Math.abs(distance) <= SNAP_DISTANCE && Math.abs(distance) < bestY) {
+              bestY = Math.abs(distance)
+              deltaY = distance
+              yLine = {
+                axis: 'y',
+                value: targetY,
+                from: Math.min(source.position.x, target.position.x) - 24,
+                to: Math.max(source.position.x, target.position.x) + POST_IT_SIZE + 24,
+              }
+            }
+          })
+        })
+      })
+    })
+
+    return {
+      delta: { x: deltaX, y: deltaY },
+      lines: [xLine, yLine].filter((line): line is SnapLine => line !== null),
+    }
+  }
+}

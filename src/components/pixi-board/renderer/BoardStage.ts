@@ -1,0 +1,116 @@
+import { Container } from 'pixi.js'
+
+import type { PostIt } from '@/types/board'
+
+import { GridLayer } from './GridLayer'
+import { HelperLines } from './HelperLines'
+import { POST_IT_SIZE, PostItView } from './PostItView'
+import { SelectionLayer } from './SelectionLayer'
+import type { Point, SnapLine, Viewport } from './types'
+
+export class BoardStage {
+  readonly root = new Container()
+  readonly world = new Container()
+  readonly grid = new GridLayer()
+  readonly helperLines = new HelperLines()
+  readonly selection = new SelectionLayer()
+  private readonly noteLayer = new Container()
+  private readonly noteViews = new Map<string, PostItView>()
+  private viewport: Viewport = { x: 0, y: 0, scale: 1 }
+
+  constructor() {
+    this.world.addChild(this.grid, this.noteLayer, this.helperLines, this.selection)
+    this.root.addChild(this.world)
+  }
+
+  setNotes(notes: PostIt[], selectedIds: string[]) {
+    const incomingIds = new Set(notes.map((note) => note.id))
+    this.noteViews.forEach((view, id) => {
+      if (!incomingIds.has(id)) {
+        this.noteLayer.removeChild(view)
+        view.destroy({ children: true })
+        this.noteViews.delete(id)
+      }
+    })
+
+    notes.forEach((note) => {
+      let view = this.noteViews.get(note.id)
+      if (!view) {
+        view = new PostItView(note)
+        this.noteViews.set(note.id, view)
+        this.noteLayer.addChild(view)
+      }
+      view.update(note)
+      view.setSelected(selectedIds.includes(note.id))
+    })
+  }
+
+  setSelected(selectedIds: string[]) {
+    const selected = new Set(selectedIds)
+    this.noteViews.forEach((view, id) => view.setSelected(selected.has(id)))
+  }
+
+  setViewport(viewport: Viewport) {
+    this.viewport = viewport
+    this.world.position.set(viewport.x, viewport.y)
+    this.world.scale.set(viewport.scale)
+  }
+
+  getViewport(): Viewport {
+    return { ...this.viewport }
+  }
+
+  screenToWorld(point: Point): Point {
+    return {
+      x: (point.x - this.viewport.x) / this.viewport.scale,
+      y: (point.y - this.viewport.y) / this.viewport.scale,
+    }
+  }
+
+  worldToScreen(point: Point): Point {
+    return {
+      x: point.x * this.viewport.scale + this.viewport.x,
+      y: point.y * this.viewport.scale + this.viewport.y,
+    }
+  }
+
+  findNoteAt(point: Point) {
+    const ordered = [...this.noteViews.values()].reverse()
+    return ordered.find((view) => view.containsPoint(point.x, point.y)) ?? null
+  }
+
+  selectInRect(start: Point, end: Point) {
+    const left = Math.min(start.x, end.x)
+    const right = Math.max(start.x, end.x)
+    const top = Math.min(start.y, end.y)
+    const bottom = Math.max(start.y, end.y)
+    return [...this.noteViews.values()]
+      .filter(
+        (view) =>
+          view.x < right &&
+          view.x + POST_IT_SIZE > left &&
+          view.y < bottom &&
+          view.y + POST_IT_SIZE > top,
+      )
+      .map((view) => view.noteId)
+  }
+
+  moveNotes(positions: Array<{ id: string; position: Point }>) {
+    positions.forEach(({ id, position }) => {
+      this.noteViews.get(id)?.position.set(position.x, position.y)
+    })
+  }
+
+  showHelperLines(lines: SnapLine[]) {
+    this.helperLines.show(lines)
+  }
+
+  hideHelperLines() {
+    this.helperLines.hide()
+  }
+
+  destroy() {
+    this.root.destroy({ children: true })
+    this.noteViews.clear()
+  }
+}
