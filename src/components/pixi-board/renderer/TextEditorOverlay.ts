@@ -1,6 +1,7 @@
 import type { Point } from './types'
 
 interface EditorOptions {
+  change(noteId: string, title: string): void
   commit(noteId: string, title: string): void
   close(): void
 }
@@ -32,6 +33,7 @@ export class TextEditorOverlay {
     })
     this.textarea.maxLength = 120
     this.textarea.setAttribute('aria-label', 'Post-it-Titel bearbeiten')
+    this.textarea.addEventListener('input', this.handleInput)
     this.textarea.addEventListener('blur', this.commit)
     this.textarea.addEventListener('keydown', this.handleKeyDown)
     host.appendChild(this.textarea)
@@ -99,6 +101,11 @@ export class TextEditorOverlay {
     this.options.close()
   }
 
+  private handleInput = () => {
+    if (!this.noteId || document.activeElement !== this.textarea) return
+    this.options.change(this.noteId, this.textarea.value)
+  }
+
   private handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -112,6 +119,7 @@ export class TextEditorOverlay {
   }
 
   destroy() {
+    this.textarea.removeEventListener('input', this.handleInput)
     this.textarea.removeEventListener('blur', this.commit)
     this.textarea.removeEventListener('keydown', this.handleKeyDown)
     this.textarea.remove()

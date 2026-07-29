@@ -56,6 +56,7 @@ export class BoardRenderer {
     this.app.stage.addChild(this.stage.root)
     this.host.appendChild(this.app.canvas)
     this.editor = new TextEditorOverlay(this.host, {
+      change: (noteId, title) => this.events.titleChange(noteId, title),
       commit: (noteId, title) => this.events.titleChange(noteId, title),
       close: () => {
         this.stage.setEditing(null)

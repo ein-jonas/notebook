@@ -17,6 +17,9 @@ const emit = defineEmits<{
 const note = computed(() => props.notes[0])
 const isMultiple = computed(() => props.notes.length > 1)
 const titleDraft = ref(note.value?.title ?? '')
+const titleInput = ref<HTMLTextAreaElement>()
+const titleFocused = ref(false)
+const titleOwnerId = ref<string | null>(null)
 
 function commonValue<Key extends keyof PostIt>(key: Key): PostIt[Key] | '' {
   const first = props.notes[0]?.[key]
@@ -33,10 +36,39 @@ const editor = useEditor({
 watch(
   () => note.value?.id,
   () => {
+    titleFocused.value = false
+    titleOwnerId.value = null
     titleDraft.value = note.value?.title ?? ''
     editor.value?.commands.setContent(note.value?.details ?? '')
   },
 )
+
+watch(
+  () => note.value?.title,
+  (title) => {
+    if (!titleFocused.value) titleDraft.value = title ?? ''
+  },
+)
+
+function handleTitleFocus() {
+  if (!note.value) return
+  titleFocused.value = true
+  titleOwnerId.value = note.value.id
+}
+
+function handleTitleInput() {
+  const ownsEdit =
+    titleFocused.value &&
+    document.activeElement === titleInput.value &&
+    note.value?.id === titleOwnerId.value
+  if (ownsEdit) emit('update', { title: titleDraft.value })
+}
+
+function handleTitleBlur() {
+  if (note.value?.id === titleOwnerId.value) commitTitle()
+  titleFocused.value = false
+  titleOwnerId.value = null
+}
 
 function commitTitle() {
   if (!note.value || titleDraft.value === note.value.title) return
@@ -73,7 +105,15 @@ onBeforeUnmount(() => editor.value?.destroy())
     <div class="panel__body">
       <label v-if="!isMultiple && note" class="field">
         <span>Titel</span>
-        <textarea v-model="titleDraft" rows="3" maxlength="120" @blur="commitTitle"></textarea>
+        <textarea
+          ref="titleInput"
+          v-model="titleDraft"
+          rows="3"
+          maxlength="120"
+          @focus="handleTitleFocus"
+          @input="handleTitleInput"
+          @blur="handleTitleBlur"
+        ></textarea>
       </label>
 
       <fieldset class="field">
