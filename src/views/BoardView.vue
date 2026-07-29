@@ -8,6 +8,7 @@ import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
 import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
 import { useBoardsStore } from '@/stores/boards'
+import { arrangeAsTable } from '@/utils/arrangeNotes'
 import { exportBoard } from '@/utils/exportBoard'
 
 const route = useRoute()
@@ -82,21 +83,8 @@ function alignSelectionToGrid() {
 
 function arrangeSelectionAsTable() {
   if (selectedNotes.value.length === 0) return
-  const columns = Math.ceil(Math.sqrt(selectedNotes.value.length))
-  const gap = 28
-  const step = 210 + gap
-  const minX = Math.min(...selectedNotes.value.map((note) => note.position.x))
-  const minY = Math.min(...selectedNotes.value.map((note) => note.position.y))
-
-  selectedNotes.value.forEach((note, index) => {
-    const row = Math.floor(index / columns)
-    const columnFromRight = index % columns
-    boardsStore.updateNote(boardId.value, note.id, {
-      position: {
-        x: minX + (columns - 1 - columnFromRight) * step,
-        y: minY + row * step,
-      },
-    })
+  arrangeAsTable(selectedNotes.value).forEach(({ item, position }) => {
+    boardsStore.updateNote(boardId.value, item.id, { position })
   })
 }
 
