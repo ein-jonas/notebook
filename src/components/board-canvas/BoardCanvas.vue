@@ -14,6 +14,7 @@ const props = defineProps<{
   notes: PostIt[]
   selectedIds: string[]
   editingId: string | null
+  selectTitleOnEdit: boolean
   gridVisible: boolean
 }>()
 const emit = defineEmits<{
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   updateTitle: [noteId: string, title: string]
   editStarted: [noteId: string]
   editFinished: [noteId: string]
+  canvasClick: []
   toggleGrid: []
 }>()
 
@@ -53,13 +55,17 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => [props.notes, props.selectedIds, props.editingId] as const,
+  () => [props.notes, props.selectedIds, props.editingId, props.selectTitleOnEdit] as const,
   () => {
     flowNodes.value = props.notes.map((note) => ({
       id: note.id,
       type: 'postIt',
       position: note.position,
-      data: { note, editing: props.editingId === note.id },
+      data: {
+        note,
+        editing: props.editingId === note.id,
+        selectTitleOnEdit: props.selectTitleOnEdit,
+      },
       draggable: true,
       selectable: true,
       selected: props.selectedIds.includes(note.id),
@@ -184,6 +190,7 @@ function handleUpdateTitle(noteId: string, title: string) {
       :selection-key-code="null"
       fit-view-on-init
       @nodes-change="handleNodesChange"
+      @pane-click="emit('canvasClick')"
       @node-drag-start="handleDragStart"
       @node-drag="handleDrag"
       @node-drag-stop="handleDragStop"

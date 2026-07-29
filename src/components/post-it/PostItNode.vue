@@ -4,7 +4,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import type { PostIt } from '@/types/board'
 
-const props = defineProps<NodeProps<{ note: PostIt; editing: boolean }>>()
+const props =
+  defineProps<NodeProps<{ note: PostIt; editing: boolean; selectTitleOnEdit: boolean }>>()
 const emit = defineEmits<{
   select: [noteId: string]
   updateTitle: [noteId: string, title: string]
@@ -22,14 +23,19 @@ watch(
   (value) => (draftTitle.value = value),
 )
 
-async function startEditing() {
+async function startEditing(selectAll = false) {
   editing.value = true
   draftTitle.value = note.value.title
   emit('select', note.value.id)
   emit('editStarted', note.value.id)
   await nextTick()
   titleInput.value?.focus()
-  titleInput.value?.select()
+  if (selectAll) {
+    titleInput.value?.select()
+  } else {
+    const end = draftTitle.value.length
+    titleInput.value?.setSelectionRange(end, end)
+  }
 }
 
 function finishEditing() {
@@ -39,10 +45,25 @@ function finishEditing() {
   emit('editFinished', note.value.id)
 }
 
+function cancelEditing() {
+  draftTitle.value = note.value.title
+  editing.value = false
+  emit('editFinished', note.value.id)
+}
+
+function handleTitleClick() {
+  if (props.selected) {
+    void startEditing()
+  } else {
+    emit('select', note.value.id)
+  }
+}
+
 watch(
   () => props.data.editing,
   (value) => {
-    if (value && !editing.value) void startEditing()
+    if (value && !editing.value) void startEditing(props.data.selectTitleOnEdit)
+    if (!value && editing.value) finishEditing()
   },
   { immediate: true },
 )
@@ -56,6 +77,7 @@ watch(
     tabindex="0"
     :aria-label="`${note.title} öffnen`"
     @keydown.enter.stop="emit('select', note.id)"
+    @dblclick.stop="startEditing()"
   >
     <span class="post-it__pin" aria-hidden="true"></span>
     <textarea
@@ -67,7 +89,7 @@ watch(
       aria-label="Titel des Post-its"
       @click.stop
       @keydown.enter.exact.prevent="finishEditing"
-      @keydown.esc.prevent="editing = false"
+      @keydown.esc.prevent="cancelEditing"
       @blur="finishEditing"
     ></textarea>
     <button
@@ -75,7 +97,7 @@ watch(
       class="post-it__title post-it__title-button nodrag"
       type="button"
       title="Titel bearbeiten"
-      @click.stop="startEditing"
+      @click.stop="handleTitleClick"
     >
       {{ note.title }}
     </button>

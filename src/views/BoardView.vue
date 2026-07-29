@@ -58,6 +58,23 @@ function handleKeyboard(event: KeyboardEvent) {
   } else if (modifier && event.key.toLowerCase() === 'v') {
     event.preventDefault()
     boardsStore.pasteNotes(boardId.value)
+  } else if (
+    !modifier &&
+    !event.altKey &&
+    event.key.length === 1 &&
+    selectedNotes.value.length === 1
+  ) {
+    event.preventDefault()
+    const note = selectedNotes.value[0]
+    boardsStore.updateNote(boardId.value, note.id, { title: event.key })
+    boardsStore.startTitleEditing(note.id)
+  }
+}
+
+function handlePointerDown(event: PointerEvent) {
+  const target = event.target as HTMLElement
+  if (boardsStore.editingNoteId && !target.closest('.post-it')) {
+    boardsStore.stopTitleEditing()
   }
 }
 
@@ -96,9 +113,13 @@ function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) 
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
 }
 
-onMounted(() => window.addEventListener('keydown', handleKeyboard))
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyboard)
+  window.addEventListener('pointerdown', handlePointerDown)
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeyboard)
+  window.removeEventListener('pointerdown', handlePointerDown)
   boardsStore.selectNotes([])
 })
 </script>
@@ -137,14 +158,16 @@ onBeforeUnmount(() => {
         :notes="board.notes"
         :selected-ids="boardsStore.selectedNoteIds"
         :editing-id="boardsStore.editingNoteId"
+        :select-title-on-edit="boardsStore.selectTitleOnEdit"
         :grid-visible="gridVisible"
         @selection-change="boardsStore.selectNotes"
         @move="(noteId, position) => boardsStore.updateNote(boardId, noteId, { position })"
         @add="boardsStore.addNote(boardId, $event)"
         @duplicate="boardsStore.duplicateNotes(boardId, $event, 0)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
-        @edit-started="boardsStore.editingNoteId = $event"
-        @edit-finished="boardsStore.editingNoteId = null"
+        @edit-started="boardsStore.startTitleEditing($event)"
+        @edit-finished="boardsStore.stopTitleEditing"
+        @canvas-click="boardsStore.stopTitleEditing"
         @toggle-grid="gridVisible = !gridVisible"
       />
       <Transition name="toolbar">

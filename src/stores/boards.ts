@@ -8,6 +8,7 @@ export const useBoardsStore = defineStore('boards', () => {
   const boards = ref<Board[]>(localBoardRepository.load())
   const selectedNoteIds = ref<string[]>([])
   const editingNoteId = ref<string | null>(null)
+  const selectTitleOnEdit = ref(false)
   const clipboard = ref<PostIt[]>([])
 
   watch(boards, (value) => localBoardRepository.save(value), { deep: true })
@@ -54,6 +55,7 @@ export const useBoardsStore = defineStore('boards', () => {
     board.updatedAt = now
     selectedNoteIds.value = [note.id]
     editingNoteId.value = note.id
+    selectTitleOnEdit.value = true
   }
 
   function updateNote(boardId: string, noteId: string, patch: Partial<PostIt>) {
@@ -76,11 +78,23 @@ export const useBoardsStore = defineStore('boards', () => {
     board.updatedAt = new Date().toISOString()
     selectedNoteIds.value = []
     editingNoteId.value = null
+    selectTitleOnEdit.value = false
   }
 
   function selectNotes(noteIds: string[]) {
     selectedNoteIds.value = [...new Set(noteIds)]
-    if (!selectedNoteIds.value.includes(editingNoteId.value ?? '')) editingNoteId.value = null
+    if (!selectedNoteIds.value.includes(editingNoteId.value ?? '')) stopTitleEditing()
+  }
+
+  function startTitleEditing(noteId: string, selectAll = false) {
+    selectedNoteIds.value = [noteId]
+    editingNoteId.value = noteId
+    selectTitleOnEdit.value = selectAll
+  }
+
+  function stopTitleEditing() {
+    editingNoteId.value = null
+    selectTitleOnEdit.value = false
   }
 
   function updateNotes(boardId: string, noteIds: string[], patch: Partial<PostIt>) {
@@ -136,6 +150,7 @@ export const useBoardsStore = defineStore('boards', () => {
     boards,
     selectedNoteIds,
     editingNoteId,
+    selectTitleOnEdit,
     getBoard,
     createBoard,
     renameBoard,
@@ -144,6 +159,8 @@ export const useBoardsStore = defineStore('boards', () => {
     deleteNote,
     deleteNotes,
     selectNotes,
+    startTitleEditing,
+    stopTitleEditing,
     updateNotes,
     duplicateNotes,
     copyNotes,
