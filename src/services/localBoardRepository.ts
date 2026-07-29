@@ -1,0 +1,57 @@
+import type { Board, BoardRepository } from '@/types/board'
+
+const STORAGE_KEY = 'pinboard.boards.v1'
+
+const sampleBoards = (): Board[] => {
+  const now = new Date().toISOString()
+  return [
+    {
+      id: crypto.randomUUID(),
+      name: 'Produktideen',
+      createdAt: now,
+      updatedAt: now,
+      notes: [
+        {
+          id: crypto.randomUUID(),
+          title: 'Willkommen auf deinem Board',
+          details: '<p>Klicke auf dieses Post-it, um Details zu ergänzen.</p>',
+          color: '#ffd978',
+          priority: 'medium',
+          status: 'open',
+          dueDate: '',
+          position: { x: 180, y: 140 },
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: crypto.randomUUID(),
+          title: 'Post-its frei verschieben',
+          details: '<p>Ziehe Karten an die passende Stelle.</p>',
+          color: '#b8e0d2',
+          priority: 'low',
+          status: 'in-progress',
+          dueDate: '',
+          position: { x: 470, y: 290 },
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+    },
+  ]
+}
+
+export const localBoardRepository: BoardRepository = {
+  load() {
+    const value = localStorage.getItem(STORAGE_KEY)
+    if (!value) return sampleBoards()
+
+    try {
+      return JSON.parse(value) as Board[]
+    } catch {
+      return sampleBoards()
+    }
+  },
+  save(boards) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(boards))
+  },
+}
