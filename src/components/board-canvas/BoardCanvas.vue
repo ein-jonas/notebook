@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Controls } from '@vue-flow/controls'
 import { VueFlow, useVueFlow, type Node, type NodeChange, type NodeDragEvent } from '@vue-flow/core'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import PostItNode from '@/components/post-it/PostItNode.vue'
@@ -20,7 +20,7 @@ const emit = defineEmits<{
   selectionChange: [noteIds: string[]]
   move: [noteId: string, position: { x: number; y: number }]
   add: [position: { x: number; y: number }]
-  duplicate: []
+  duplicate: [noteIds: string[]]
   updateTitle: [noteId: string, title: string]
   editStarted: [noteId: string]
   editFinished: [noteId: string]
@@ -29,6 +29,28 @@ const emit = defineEmits<{
 
 const flowNodes = ref<Node[]>([])
 const { screenToFlowCoordinate } = useVueFlow()
+const shiftPressed = ref(false)
+let duplicateIds: string[] = []
+
+function updateShiftState(event: KeyboardEvent) {
+  shiftPressed.value = event.shiftKey
+}
+
+function clearShiftState() {
+  shiftPressed.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', updateShiftState)
+  window.addEventListener('keyup', updateShiftState)
+  window.addEventListener('blur', clearShiftState)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', updateShiftState)
+  window.removeEventListener('keyup', updateShiftState)
+  window.removeEventListener('blur', clearShiftState)
+})
 
 watch(
   () => [props.notes, props.selectedIds, props.editingId] as const,
@@ -96,9 +118,22 @@ function getSnapDelta(nodes: Node[]) {
   }
 }
 
+function handleDragStart(event: NodeDragEvent) {
+  if (!shiftPressed.value && !(event.event as MouseEvent).shiftKey) {
+    duplicateIds = []
+    return
+  }
+  const draggedIds = event.nodes.length > 0 ? event.nodes.map((node) => node.id) : [event.node.id]
+  duplicateIds =
+    props.selectedIds.includes(event.node.id) && props.selectedIds.length > 1
+      ? [...props.selectedIds]
+      : draggedIds
+}
+
 function handleDragStop(event: NodeDragEvent) {
-  if ((event.event as MouseEvent).shiftKey) emit('duplicate')
   const movedNodes = event.nodes.length > 0 ? event.nodes : [event.node]
+  if (duplicateIds.length > 0) emit('duplicate', duplicateIds)
+  duplicateIds = []
   const snap = getSnapDelta(movedNodes)
   movedNodes.forEach((node) => {
     emit('move', node.id, {
@@ -132,10 +167,11 @@ function handleUpdateTitle(noteId: string, title: string) {
       :max-zoom="2"
       :default-viewport="{ x: 0, y: 0, zoom: 1 }"
       :zoom-on-double-click="false"
-      :multi-selection-key-code="['Control', 'Meta', 'Shift']"
-      selection-key-code="Shift"
+      :multi-selection-key-code="['Control', 'Meta']"
+      :selection-key-code="null"
       fit-view-on-init
       @nodes-change="handleNodesChange"
+      @node-drag-start="handleDragStart"
       @node-drag-stop="handleDragStop"
     >
       <Controls position="bottom-left" />
