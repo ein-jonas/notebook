@@ -1,60 +1,166 @@
 <script setup lang="ts">
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
-import { VueFlow, type Node, type NodeDragEvent } from '@vue-flow/core'
-import { computed } from 'vue'
+import { VueFlow, useVueFlow, type Node, type NodeChange, type NodeDragEvent } from '@vue-flow/core'
+import { nextTick, ref, watch } from 'vue'
 
+import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import PostItNode from '@/components/post-it/PostItNode.vue'
 import type { PostIt } from '@/types/board'
 
-const props = defineProps<{ notes: PostIt[] }>()
+const NOTE_SIZE = 210
+const SNAP_DISTANCE = 14
+
+const props = defineProps<{
+  notes: PostIt[]
+  selectedIds: string[]
+  editingId: string | null
+  gridVisible: boolean
+}>()
 const emit = defineEmits<{
-  select: [noteId: string]
+  selectionChange: [noteIds: string[]]
   move: [noteId: string, position: { x: number; y: number }]
   add: [position: { x: number; y: number }]
+  duplicate: []
+  updateTitle: [noteId: string, title: string]
+  editStarted: [noteId: string]
+  editFinished: [noteId: string]
+  toggleGrid: []
 }>()
 
-const nodes = computed<Node[]>(() =>
-  props.notes.map((note) => ({
-    id: note.id,
-    type: 'postIt',
-    position: note.position,
-    data: { note },
-    draggable: true,
-    selectable: false,
-  })),
+const flowNodes = ref<Node[]>([])
+const { screenToFlowCoordinate } = useVueFlow()
+
+watch(
+  () => [props.notes, props.selectedIds, props.editingId] as const,
+  () => {
+    flowNodes.value = props.notes.map((note) => ({
+      id: note.id,
+      type: 'postIt',
+      position: note.position,
+      data: { note, editing: props.editingId === note.id },
+      draggable: true,
+      selectable: true,
+      selected: props.selectedIds.includes(note.id),
+    }))
+  },
+  { deep: true, immediate: true },
 )
 
-function handleDragStop(event: NodeDragEvent) {
-  emit('move', event.node.id, event.node.position)
+async function handleNodesChange(changes: NodeChange[]) {
+  if (!changes.some((change) => change.type === 'select')) return
+  await nextTick()
+  emit(
+    'selectionChange',
+    flowNodes.value.filter((node) => node.selected).map((node) => node.id),
+  )
 }
 
-function handlePaneDoubleClick(event: MouseEvent) {
-  const target = event.currentTarget as HTMLElement
-  const bounds = target.getBoundingClientRect()
-  emit('add', { x: event.clientX - bounds.left - 105, y: event.clientY - bounds.top - 105 })
+function anchors(value: number) {
+  return [value, value + NOTE_SIZE / 2, value + NOTE_SIZE]
+}
+
+function getSnapDelta(nodes: Node[]) {
+  const movingIds = new Set(nodes.map((node) => node.id))
+  const staticNotes = props.notes.filter((note) => !movingIds.has(note.id))
+  let bestX = SNAP_DISTANCE + 1
+  let bestY = SNAP_DISTANCE + 1
+  let deltaX = 0
+  let deltaY = 0
+
+  for (const moving of nodes) {
+    for (const fixed of staticNotes) {
+      for (const sourceX of anchors(moving.position.x)) {
+        for (const targetX of anchors(fixed.position.x)) {
+          const distance = targetX - sourceX
+          if (Math.abs(distance) < bestX) {
+            bestX = Math.abs(distance)
+            deltaX = distance
+          }
+        }
+      }
+      for (const sourceY of anchors(moving.position.y)) {
+        for (const targetY of anchors(fixed.position.y)) {
+          const distance = targetY - sourceY
+          if (Math.abs(distance) < bestY) {
+            bestY = Math.abs(distance)
+            deltaY = distance
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    x: bestX <= SNAP_DISTANCE ? deltaX : 0,
+    y: bestY <= SNAP_DISTANCE ? deltaY : 0,
+  }
+}
+
+function handleDragStop(event: NodeDragEvent) {
+  if ((event.event as MouseEvent).shiftKey) emit('duplicate')
+  const movedNodes = event.nodes.length > 0 ? event.nodes : [event.node]
+  const snap = getSnapDelta(movedNodes)
+  movedNodes.forEach((node) => {
+    emit('move', node.id, {
+      x: node.position.x + snap.x,
+      y: node.position.y + snap.y,
+    })
+  })
+}
+
+function handleCanvasDoubleClick(event: MouseEvent) {
+  const target = event.target as HTMLElement
+  if (target.closest('.vue-flow__node, .vue-flow__controls, button, input, textarea')) return
+  const position = screenToFlowCoordinate({ x: event.clientX, y: event.clientY })
+  emit('add', { x: position.x - NOTE_SIZE / 2, y: position.y - NOTE_SIZE / 2 })
+}
+
+function handleUpdateTitle(noteId: string, title: string) {
+  emit('updateTitle', noteId, title)
 }
 </script>
 
 <template>
-  <div class="canvas" @dblclick.self="handlePaneDoubleClick">
+  <div class="canvas" @dblclick.capture="handleCanvasDoubleClick">
     <VueFlow
-      :nodes="nodes"
+      v-model:nodes="flowNodes"
       :min-zoom="0.25"
       :max-zoom="2"
       :default-viewport="{ x: 0, y: 0, zoom: 1 }"
+      :multi-selection-key-code="['Control', 'Meta', 'Shift']"
+      selection-key-code="Shift"
       fit-view-on-init
+      @nodes-change="handleNodesChange"
       @node-drag-stop="handleDragStop"
     >
-      <Background :gap="28" :size="1.4" color="#c8c3b6" />
+      <Background v-if="gridVisible" :gap="28" :size="1.4" color="#c8c3b6" />
       <Controls position="bottom-left" />
       <template #node-postIt="nodeProps">
-        <PostItNode v-bind="nodeProps" @select="emit('select', $event)" />
+        <PostItNode
+          v-bind="nodeProps"
+          @select="emit('selectionChange', [$event])"
+          @update-title="handleUpdateTitle"
+          @edit-started="emit('editStarted', $event)"
+          @edit-finished="emit('editFinished', $event)"
+        />
       </template>
     </VueFlow>
     <p v-if="notes.length === 0" class="canvas__empty">
       Doppelklick auf die Fläche – und die erste Idee ist da.
     </p>
+    <div class="canvas__grid-toggle">
+      <BaseIconButton
+        :label="gridVisible ? 'Raster ausblenden' : 'Raster einblenden'"
+        @click="emit('toggleGrid')"
+      >
+        <span
+          class="grid-icon"
+          :class="{ 'grid-icon--off': !gridVisible }"
+          aria-hidden="true"
+        ></span>
+      </BaseIconButton>
+    </div>
   </div>
 </template>
 
@@ -82,6 +188,23 @@ function handlePaneDoubleClick(event: MouseEvent) {
   transform: translate(-50%, -50%);
 }
 
+.canvas__grid-toggle {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+}
+
+.grid-icon {
+  width: 18px;
+  height: 18px;
+  background-image: radial-gradient(currentColor 1.5px, transparent 1.5px);
+  background-size: 6px 6px;
+}
+
+.grid-icon--off {
+  opacity: 0.35;
+}
+
 :deep(.vue-flow__pane) {
   cursor: crosshair;
 }
@@ -89,5 +212,10 @@ function handlePaneDoubleClick(event: MouseEvent) {
 :deep(.vue-flow__node) {
   border: 0;
   background: transparent;
+}
+
+:deep(.vue-flow__nodesselection-rect) {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 </style>

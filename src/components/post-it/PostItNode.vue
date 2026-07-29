@@ -1,26 +1,84 @@
 <script setup lang="ts">
 import type { NodeProps } from '@vue-flow/core'
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import type { PostIt } from '@/types/board'
 
-const props = defineProps<NodeProps<{ note: PostIt }>>()
-const emit = defineEmits<{ select: [noteId: string] }>()
+const props = defineProps<NodeProps<{ note: PostIt; editing: boolean }>>()
+const emit = defineEmits<{
+  select: [noteId: string]
+  updateTitle: [noteId: string, title: string]
+  editStarted: [noteId: string]
+  editFinished: [noteId: string]
+}>()
 
 const note = computed(() => props.data.note)
+const titleInput = ref<HTMLTextAreaElement>()
+const draftTitle = ref(note.value.title)
+const editing = ref(false)
+
+watch(
+  () => note.value.title,
+  (value) => (draftTitle.value = value),
+)
+
+async function startEditing() {
+  editing.value = true
+  draftTitle.value = note.value.title
+  emit('select', note.value.id)
+  emit('editStarted', note.value.id)
+  await nextTick()
+  titleInput.value?.focus()
+  titleInput.value?.select()
+}
+
+function finishEditing() {
+  const title = draftTitle.value.trim() || 'Unbenannte Idee'
+  emit('updateTitle', note.value.id, title)
+  editing.value = false
+  emit('editFinished', note.value.id)
+}
+
+watch(
+  () => props.data.editing,
+  (value) => {
+    if (value && !editing.value) void startEditing()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <article
     class="post-it"
+    :class="{ selected }"
     :style="{ '--note-color': note.color }"
     tabindex="0"
     :aria-label="`${note.title} öffnen`"
-    @click.stop="emit('select', note.id)"
     @keydown.enter.stop="emit('select', note.id)"
   >
     <span class="post-it__pin" aria-hidden="true"></span>
-    <p class="post-it__title">{{ note.title }}</p>
+    <textarea
+      v-if="editing"
+      ref="titleInput"
+      v-model="draftTitle"
+      class="post-it__title post-it__title-input nodrag"
+      maxlength="120"
+      aria-label="Titel des Post-its"
+      @click.stop
+      @keydown.enter.exact.prevent="finishEditing"
+      @keydown.esc.prevent="editing = false"
+      @blur="finishEditing"
+    ></textarea>
+    <button
+      v-else
+      class="post-it__title post-it__title-button nodrag"
+      type="button"
+      title="Titel bearbeiten"
+      @click.stop="startEditing"
+    >
+      {{ note.title }}
+    </button>
     <footer class="post-it__footer">
       <span v-if="note.priority === 'high'" class="post-it__priority">Hohe Prio</span>
       <span>{{
@@ -57,6 +115,11 @@ const note = computed(() => props.data.note)
   transform: rotate(0deg) translateY(-3px);
 }
 
+.post-it.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+}
+
 .post-it__pin {
   position: absolute;
   top: 12px;
@@ -77,6 +140,26 @@ const note = computed(() => props.data.note)
   font-weight: 700;
   line-height: 1.18;
   overflow-wrap: anywhere;
+}
+
+.post-it__title-button,
+.post-it__title-input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+}
+
+.post-it__title-button {
+  cursor: text;
+}
+
+.post-it__title-input {
+  resize: none;
+  outline: 2px dashed rgba(44, 43, 39, 0.35);
+  outline-offset: 5px;
 }
 
 .post-it__footer {

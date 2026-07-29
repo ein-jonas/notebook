@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import BoardCanvas from '@/components/board-canvas/BoardCanvas.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
+import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
 import { useBoardsStore } from '@/stores/boards'
 import { exportBoard } from '@/utils/exportBoard'
 
@@ -13,11 +14,12 @@ const route = useRoute()
 const router = useRouter()
 const boardsStore = useBoardsStore()
 const editingName = ref(false)
+const gridVisible = ref(localStorage.getItem('pinboard.grid-visible') !== 'false')
 
 const boardId = computed(() => String(route.params.boardId))
 const board = computed(() => boardsStore.getBoard(boardId.value))
-const selectedNote = computed(() =>
-  board.value?.notes.find((note) => note.id === boardsStore.selectedNoteId),
+const selectedNotes = computed(
+  () => board.value?.notes.filter((note) => boardsStore.selectedNoteIds.includes(note.id)) ?? [],
 )
 
 watch(
@@ -28,10 +30,77 @@ watch(
   { immediate: true },
 )
 
+watch(gridVisible, (value) => localStorage.setItem('pinboard.grid-visible', String(value)))
+
 function handleRename(event: Event) {
   boardsStore.renameBoard(boardId.value, (event.target as HTMLInputElement).value)
   editingName.value = false
 }
+
+function isEditingText(event: KeyboardEvent) {
+  const target = event.target as HTMLElement
+  return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
+}
+
+function handleKeyboard(event: KeyboardEvent) {
+  if (isEditingText(event)) return
+  const modifier = event.ctrlKey || event.metaKey
+
+  if ((event.key === 'Delete' || event.key === 'Backspace') && selectedNotes.value.length > 0) {
+    event.preventDefault()
+    boardsStore.deleteNotes(boardId.value)
+  } else if (modifier && event.key.toLowerCase() === 'c') {
+    event.preventDefault()
+    boardsStore.copyNotes(boardId.value)
+  } else if (modifier && event.key.toLowerCase() === 'x') {
+    event.preventDefault()
+    boardsStore.copyNotes(boardId.value, true)
+  } else if (modifier && event.key.toLowerCase() === 'v') {
+    event.preventDefault()
+    boardsStore.pasteNotes(boardId.value)
+  }
+}
+
+function alignSelectionToGrid() {
+  selectedNotes.value.forEach((note) =>
+    boardsStore.updateNote(boardId.value, note.id, {
+      position: {
+        x: Math.round(note.position.x / 28) * 28,
+        y: Math.round(note.position.y / 28) * 28,
+      },
+    }),
+  )
+}
+
+function arrangeSelectionAsTable() {
+  if (selectedNotes.value.length === 0) return
+  const columns = Math.ceil(Math.sqrt(selectedNotes.value.length))
+  const gap = 28
+  const step = 210 + gap
+  const minX = Math.min(...selectedNotes.value.map((note) => note.position.x))
+  const minY = Math.min(...selectedNotes.value.map((note) => note.position.y))
+
+  selectedNotes.value.forEach((note, index) => {
+    const row = Math.floor(index / columns)
+    const columnFromRight = index % columns
+    boardsStore.updateNote(boardId.value, note.id, {
+      position: {
+        x: minX + (columns - 1 - columnFromRight) * step,
+        y: minY + row * step,
+      },
+    })
+  })
+}
+
+function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) {
+  boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeyboard))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeyboard)
+  boardsStore.selectNotes([])
+})
 </script>
 
 <template>
@@ -66,17 +135,34 @@ function handleRename(event: Event) {
     <section class="workspace">
       <BoardCanvas
         :notes="board.notes"
-        @select="boardsStore.selectedNoteId = $event"
+        :selected-ids="boardsStore.selectedNoteIds"
+        :editing-id="boardsStore.editingNoteId"
+        :grid-visible="gridVisible"
+        @selection-change="boardsStore.selectNotes"
         @move="(noteId, position) => boardsStore.updateNote(boardId, noteId, { position })"
         @add="boardsStore.addNote(boardId, $event)"
+        @duplicate="boardsStore.duplicateNotes(boardId)"
+        @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
+        @edit-started="boardsStore.editingNoteId = $event"
+        @edit-finished="boardsStore.editingNoteId = null"
+        @toggle-grid="gridVisible = !gridVisible"
       />
+      <Transition name="toolbar">
+        <SelectionFormatToolbar
+          v-if="selectedNotes.length > 1"
+          :count="selectedNotes.length"
+          @align-grid="alignSelectionToGrid"
+          @arrange-table="arrangeSelectionAsTable"
+          @delete="boardsStore.deleteNotes(boardId)"
+        />
+      </Transition>
       <Transition name="panel">
         <NoteMetaPanel
-          v-if="selectedNote"
-          :note="selectedNote"
-          @close="boardsStore.selectedNoteId = null"
-          @update="boardsStore.updateNote(boardId, selectedNote.id, $event)"
-          @delete="boardsStore.deleteNote(boardId, selectedNote.id)"
+          v-if="selectedNotes.length > 0"
+          :notes="selectedNotes"
+          @close="boardsStore.selectNotes([])"
+          @update="handleBulkUpdate"
+          @delete="boardsStore.deleteNotes(boardId)"
         />
       </Transition>
     </section>
@@ -169,6 +255,19 @@ function handleRename(event: Event) {
 .panel-leave-to {
   opacity: 0;
   transform: translateX(100%);
+}
+
+.toolbar-enter-active,
+.toolbar-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.toolbar-enter-from,
+.toolbar-leave-to {
+  opacity: 0;
+  transform: translateY(12px);
 }
 
 @media (max-width: 720px) {

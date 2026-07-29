@@ -6,7 +6,9 @@ import { NOTE_COLORS, type Board, type PostIt } from '@/types/board'
 
 export const useBoardsStore = defineStore('boards', () => {
   const boards = ref<Board[]>(localBoardRepository.load())
-  const selectedNoteId = ref<string | null>(null)
+  const selectedNoteIds = ref<string[]>([])
+  const editingNoteId = ref<string | null>(null)
+  const clipboard = ref<PostIt[]>([])
 
   watch(boards, (value) => localBoardRepository.save(value), { deep: true })
 
@@ -50,7 +52,8 @@ export const useBoardsStore = defineStore('boards', () => {
     }
     board.notes.push(note)
     board.updatedAt = now
-    selectedNoteId.value = note.id
+    selectedNoteIds.value = [note.id]
+    editingNoteId.value = note.id
   }
 
   function updateNote(boardId: string, noteId: string, patch: Partial<PostIt>) {
@@ -62,21 +65,88 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function deleteNote(boardId: string, noteId: string) {
+    deleteNotes(boardId, [noteId])
+  }
+
+  function deleteNotes(boardId: string, noteIds = selectedNoteIds.value) {
     const board = getBoard.value(boardId)
     if (!board) return
-    board.notes = board.notes.filter((note) => note.id !== noteId)
+    const ids = new Set(noteIds)
+    board.notes = board.notes.filter((note) => !ids.has(note.id))
     board.updatedAt = new Date().toISOString()
-    selectedNoteId.value = null
+    selectedNoteIds.value = []
+    editingNoteId.value = null
+  }
+
+  function selectNotes(noteIds: string[]) {
+    selectedNoteIds.value = [...new Set(noteIds)]
+    if (!selectedNoteIds.value.includes(editingNoteId.value ?? '')) editingNoteId.value = null
+  }
+
+  function updateNotes(boardId: string, noteIds: string[], patch: Partial<PostIt>) {
+    noteIds.forEach((noteId) => updateNote(boardId, noteId, patch))
+  }
+
+  function duplicateNotes(boardId: string, noteIds = selectedNoteIds.value, offset = 24) {
+    const board = getBoard.value(boardId)
+    if (!board) return []
+    const now = new Date().toISOString()
+    const ids = new Set(noteIds)
+    const copies = board.notes
+      .filter((note) => ids.has(note.id))
+      .map((note) => ({
+        ...structuredClone(note),
+        id: crypto.randomUUID(),
+        position: { x: note.position.x + offset, y: note.position.y + offset },
+        createdAt: now,
+        updatedAt: now,
+      }))
+    board.notes.push(...copies)
+    board.updatedAt = now
+    selectedNoteIds.value = copies.map((note) => note.id)
+    return copies
+  }
+
+  function copyNotes(boardId: string, cut = false) {
+    const board = getBoard.value(boardId)
+    if (!board) return
+    const ids = new Set(selectedNoteIds.value)
+    clipboard.value = structuredClone(board.notes.filter((note) => ids.has(note.id)))
+    if (cut) deleteNotes(boardId)
+  }
+
+  function pasteNotes(boardId: string) {
+    const board = getBoard.value(boardId)
+    if (!board || clipboard.value.length === 0) return
+    const now = new Date().toISOString()
+    const copies = clipboard.value.map((note) => ({
+      ...structuredClone(note),
+      id: crypto.randomUUID(),
+      position: { x: note.position.x + 32, y: note.position.y + 32 },
+      createdAt: now,
+      updatedAt: now,
+    }))
+    clipboard.value = structuredClone(copies)
+    board.notes.push(...copies)
+    board.updatedAt = now
+    selectedNoteIds.value = copies.map((note) => note.id)
   }
 
   return {
     boards,
-    selectedNoteId,
+    selectedNoteIds,
+    editingNoteId,
     getBoard,
     createBoard,
     renameBoard,
     addNote,
     updateNote,
     deleteNote,
+    deleteNotes,
+    selectNotes,
+    updateNotes,
+    duplicateNotes,
+    copyNotes,
+    pasteNotes,
   }
 })

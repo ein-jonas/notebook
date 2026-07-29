@@ -1,29 +1,38 @@
 <script setup lang="ts">
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { onBeforeUnmount, watch } from 'vue'
+import DatePicker from 'primevue/datepicker'
+import { computed, onBeforeUnmount, watch } from 'vue'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import { NOTE_COLORS, type PostIt } from '@/types/board'
 
-const props = defineProps<{ note: PostIt }>()
+const props = defineProps<{ notes: PostIt[] }>()
 const emit = defineEmits<{
   close: []
   update: [patch: Partial<PostIt>]
   delete: []
 }>()
 
+const note = computed(() => props.notes[0])
+const isMultiple = computed(() => props.notes.length > 1)
+
+function commonValue<Key extends keyof PostIt>(key: Key): PostIt[Key] | '' {
+  const first = props.notes[0]?.[key]
+  return props.notes.every((item) => item[key] === first) ? (first ?? '') : ''
+}
+
 const editor = useEditor({
-  content: props.note.details,
+  content: note.value?.details ?? '',
   extensions: [StarterKit],
   editorProps: { attributes: { class: 'editor-content' } },
   onUpdate: ({ editor: currentEditor }) => emit('update', { details: currentEditor.getHTML() }),
 })
 
 watch(
-  () => props.note.id,
-  () => editor.value?.commands.setContent(props.note.details),
+  () => note.value?.id,
+  () => editor.value?.commands.setContent(note.value?.details ?? ''),
 )
 
 onBeforeUnmount(() => editor.value?.destroy())
@@ -33,14 +42,16 @@ onBeforeUnmount(() => editor.value?.destroy())
   <aside class="panel" aria-label="Post-it Details">
     <header class="panel__header">
       <div>
-        <span class="eyebrow">Post-it Details</span>
-        <h2>Notiz bearbeiten</h2>
+        <span class="eyebrow">
+          {{ isMultiple ? `${notes.length} Post-its ausgewählt` : 'Post-it Details' }}
+        </span>
+        <h2>{{ isMultiple ? 'Auswahl bearbeiten' : 'Notiz bearbeiten' }}</h2>
       </div>
       <BaseIconButton label="Seitenpanel schließen" @click="emit('close')">×</BaseIconButton>
     </header>
 
     <div class="panel__body">
-      <label class="field">
+      <label v-if="!isMultiple && note" class="field">
         <span>Titel</span>
         <textarea
           :value="note.title"
@@ -57,7 +68,7 @@ onBeforeUnmount(() => editor.value?.destroy())
             v-for="color in NOTE_COLORS"
             :key="color"
             class="swatch"
-            :class="{ 'swatch--active': note.color === color }"
+            :class="{ 'swatch--active': commonValue('color') === color }"
             :style="{ backgroundColor: color }"
             type="button"
             :aria-label="`Farbe ${color} wählen`"
@@ -70,13 +81,14 @@ onBeforeUnmount(() => editor.value?.destroy())
         <label class="field">
           <span>Priorität</span>
           <select
-            :value="note.priority"
+            :value="commonValue('priority')"
             @change="
               emit('update', {
                 priority: ($event.target as HTMLSelectElement).value as PostIt['priority'],
               })
             "
           >
+            <option value="" disabled>Mehrere Werte</option>
             <option value="low">Niedrig</option>
             <option value="medium">Mittel</option>
             <option value="high">Hoch</option>
@@ -85,13 +97,14 @@ onBeforeUnmount(() => editor.value?.destroy())
         <label class="field">
           <span>Status</span>
           <select
-            :value="note.status"
+            :value="commonValue('status')"
             @change="
               emit('update', {
                 status: ($event.target as HTMLSelectElement).value as PostIt['status'],
               })
             "
           >
+            <option value="" disabled>Mehrere Werte</option>
             <option value="open">Offen</option>
             <option value="in-progress">In Arbeit</option>
             <option value="done">Erledigt</option>
@@ -101,14 +114,26 @@ onBeforeUnmount(() => editor.value?.destroy())
 
       <label class="field">
         <span>Fällig am</span>
-        <input
-          type="date"
-          :value="note.dueDate"
-          @input="emit('update', { dueDate: ($event.target as HTMLInputElement).value })"
-        />
+        <DatePicker
+          :model-value="commonValue('dueDate') || null"
+          update-model-type="string"
+          date-format="dd.mm.yy"
+          show-icon
+          show-button-bar
+          fluid
+          placeholder="Datum wählen"
+          @update:model-value="emit('update', { dueDate: String($event ?? '') })"
+        >
+          <template #buttonbar="{ todayCallback, clearCallback }">
+            <div class="date-actions">
+              <button type="button" @click="clearCallback">Löschen</button>
+              <button type="button" @click="todayCallback">Heute</button>
+            </div>
+          </template>
+        </DatePicker>
       </label>
 
-      <div class="field">
+      <div v-if="!isMultiple" class="field">
         <span>Notizen</span>
         <div class="editor-toolbar" aria-label="Textformatierung">
           <button
@@ -131,7 +156,9 @@ onBeforeUnmount(() => editor.value?.destroy())
     </div>
 
     <footer class="panel__footer">
-      <BaseButton variant="danger" @click="emit('delete')">Post-it löschen</BaseButton>
+      <BaseButton variant="danger" @click="emit('delete')">
+        {{ isMultiple ? `${notes.length} Post-its löschen` : 'Post-it löschen' }}
+      </BaseButton>
       <BaseButton variant="primary" @click="emit('close')">Fertig</BaseButton>
     </footer>
   </aside>
@@ -214,7 +241,8 @@ onBeforeUnmount(() => editor.value?.destroy())
 
 textarea,
 select,
-input {
+input,
+:deep(.p-datepicker-input) {
   box-sizing: border-box;
   width: 100%;
   padding: 11px 12px;
@@ -223,6 +251,39 @@ input {
   font: inherit;
   color: var(--ink);
   background: white;
+}
+
+:deep(.p-datepicker) {
+  width: 100%;
+}
+
+:deep(.p-datepicker-input) {
+  border-color: var(--line);
+  border-radius: 10px 0 0 10px;
+  box-shadow: none;
+}
+
+:deep(.p-datepicker-dropdown) {
+  border-color: var(--line);
+  color: var(--accent);
+  background: var(--surface-muted);
+}
+
+.date-actions {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.date-actions button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  background: transparent;
+  cursor: pointer;
 }
 
 textarea {
