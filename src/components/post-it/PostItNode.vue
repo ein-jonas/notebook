@@ -20,7 +20,9 @@ const editing = ref(false)
 
 watch(
   () => note.value.title,
-  (value) => (draftTitle.value = value),
+  (value) => {
+    if (!editing.value) draftTitle.value = value
+  },
 )
 
 async function enterEditing(selectAll = false) {
