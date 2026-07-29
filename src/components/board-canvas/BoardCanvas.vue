@@ -8,7 +8,7 @@ import PostItNode from '@/components/post-it/PostItNode.vue'
 import type { PostIt } from '@/types/board'
 
 const NOTE_SIZE = 210
-const SNAP_DISTANCE = 14
+const SNAP_DISTANCE = 24
 
 const props = defineProps<{
   notes: PostIt[]
@@ -130,6 +130,19 @@ function handleDragStart(event: NodeDragEvent) {
       : draggedIds
 }
 
+function handleDrag(event: NodeDragEvent) {
+  const movedNodes = event.nodes.length > 0 ? event.nodes : [event.node]
+  const snap = getSnapDelta(movedNodes)
+  if (snap.x === 0 && snap.y === 0) return
+
+  movedNodes.forEach((node) => {
+    node.position = {
+      x: node.position.x + snap.x,
+      y: node.position.y + snap.y,
+    }
+  })
+}
+
 function handleDragStop(event: NodeDragEvent) {
   const movedNodes = event.nodes.length > 0 ? event.nodes : [event.node]
   if (duplicateIds.length > 0) emit('duplicate', duplicateIds)
@@ -172,6 +185,7 @@ function handleUpdateTitle(noteId: string, title: string) {
       fit-view-on-init
       @nodes-change="handleNodesChange"
       @node-drag-start="handleDragStart"
+      @node-drag="handleDrag"
       @node-drag-stop="handleDragStop"
     >
       <Controls position="bottom-left" />
