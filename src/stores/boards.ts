@@ -107,6 +107,33 @@ export const useBoardsStore = defineStore('boards', () => {
     noteIds.forEach((noteId) => updateNote(boardId, noteId, patch))
   }
 
+  function duplicateNotesAt(
+    boardId: string,
+    copies: Array<{ sourceId: string; position: { x: number; y: number } }>,
+  ) {
+    const board = getBoard.value(boardId)
+    if (!board || copies.length === 0) return
+    const now = new Date().toISOString()
+    const sourceNotes = new Map(board.notes.map((note) => [note.id, note]))
+    const duplicated = copies.flatMap(({ sourceId, position }) => {
+      const source = sourceNotes.get(sourceId)
+      if (!source) return []
+      return [
+        {
+          ...structuredClone(source),
+          id: crypto.randomUUID(),
+          position,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]
+    })
+    board.notes.push(...duplicated)
+    board.updatedAt = now
+    selectedNoteIds.value = duplicated.map((note) => note.id)
+    stopTitleEditing()
+  }
+
   function copyNotes(boardId: string, cut = false) {
     const board = getBoard.value(boardId)
     if (!board) return
@@ -148,6 +175,7 @@ export const useBoardsStore = defineStore('boards', () => {
     startTitleEditing,
     stopTitleEditing,
     updateNotes,
+    duplicateNotesAt,
     copyNotes,
     pasteNotes,
   }

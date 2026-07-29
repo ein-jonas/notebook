@@ -14,6 +14,7 @@ interface DragState {
   origins: Map<string, Point>
   preview: Array<{ id: string; position: Point }>
   moved: boolean
+  duplicate: boolean
 }
 
 interface SelectionState {
@@ -64,7 +65,7 @@ export class BoardRenderer {
       },
     })
     this.input = new InputController(this.app.canvas, {
-      primaryStart: (point, additive) => this.handlePrimaryStart(point, additive),
+      primaryStart: (point, modifiers) => this.handlePrimaryStart(point, modifiers),
       primaryMove: (point) => this.handlePrimaryMove(point),
       primaryEnd: (point) => this.handlePrimaryEnd(point),
       pan: (delta) => this.panBy(delta),
@@ -104,13 +105,16 @@ export class BoardRenderer {
     return { x: this.host.clientWidth / 2, y: this.host.clientHeight / 2 }
   }
 
-  private handlePrimaryStart(screenPoint: Point, additive: boolean) {
+  private handlePrimaryStart(
+    screenPoint: Point,
+    modifiers: { additive: boolean; duplicate: boolean },
+  ) {
     const point = this.stage.screenToWorld(screenPoint)
     const hit = this.stage.findNoteAt(point)
     if (hit) {
       const ids = this.selectedIds.includes(hit.noteId)
         ? this.selectedIds
-        : additive
+        : modifiers.additive
           ? [...this.selectedIds, hit.noteId]
           : [hit.noteId]
       this.setSelection(ids)
@@ -124,13 +128,14 @@ export class BoardRenderer {
         ),
         preview: [],
         moved: false,
+        duplicate: modifiers.duplicate,
       }
       return
     }
 
     if (this.editor?.activeId) this.events.editChange(null)
-    if (!additive) this.setSelection([])
-    this.selection = { start: point, end: point, additive }
+    if (!modifiers.additive) this.setSelection([])
+    this.selection = { start: point, end: point, additive: modifiers.additive }
     this.stage.selection.drawSelection(point, point)
   }
 
@@ -164,7 +169,13 @@ export class BoardRenderer {
   private handlePrimaryEnd(screenPoint: Point) {
     if (this.drag) {
       if (this.drag.moved && this.drag.preview.length > 0) {
-        this.events.notesMove(this.drag.preview)
+        if (this.drag.duplicate) {
+          this.events.notesDuplicate(
+            this.drag.preview.map(({ id, position }) => ({ sourceId: id, position })),
+          )
+        } else {
+          this.events.notesMove(this.drag.preview)
+        }
       }
       this.drag = null
       this.stage.hideHelperLines()

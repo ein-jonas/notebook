@@ -14,6 +14,7 @@ export interface Viewport {
 export interface RendererEvents {
   selectionChange(noteIds: string[]): void
   notesMove(positions: Array<{ id: string; position: Point }>): void
+  notesDuplicate(copies: Array<{ sourceId: string; position: Point }>): void
   noteAdd(position: Point): void
   titleChange(noteId: string, title: string): void
   editChange(noteId: string | null): void

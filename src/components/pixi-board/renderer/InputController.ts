@@ -1,7 +1,7 @@
 import type { Point } from './types'
 
 interface InputCallbacks {
-  primaryStart(point: Point, additive: boolean): void
+  primaryStart(point: Point, modifiers: { additive: boolean; duplicate: boolean }): void
   primaryMove(point: Point): void
   primaryEnd(point: Point): void
   pan(delta: Point): void
@@ -50,7 +50,10 @@ export class InputController {
 
     if (event.button === 0) {
       this.mode = 'primary'
-      this.callbacks.primaryStart(this.previousPoint, event.ctrlKey || event.metaKey)
+      this.callbacks.primaryStart(this.previousPoint, {
+        additive: event.ctrlKey || event.metaKey,
+        duplicate: event.shiftKey,
+      })
     }
   }
 

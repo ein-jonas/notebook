@@ -17,6 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   selectionChange: [noteIds: string[]]
   move: [positions: Array<{ id: string; position: Point }>]
+  duplicate: [copies: Array<{ sourceId: string; position: Point }>]
   add: [position: Point]
   updateTitle: [noteId: string, title: string]
   editChange: [noteId: string | null]
@@ -55,6 +56,7 @@ onMounted(async () => {
   const instance = new BoardRenderer(host.value, {
     selectionChange: (noteIds) => emit('selectionChange', noteIds),
     notesMove: (positions) => emit('move', positions),
+    notesDuplicate: (copies) => emit('duplicate', copies),
     noteAdd: (position) => emit('add', position),
     titleChange: (noteId, title) => emit('updateTitle', noteId, title),
     editChange: (noteId) => emit('editChange', noteId),

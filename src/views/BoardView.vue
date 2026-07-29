@@ -96,6 +96,12 @@ function handleRendererMove(positions: Array<{ id: string; position: { x: number
   positions.forEach(({ id, position }) => boardsStore.updateNote(boardId.value, id, { position }))
 }
 
+function handleRendererDuplicate(
+  copies: Array<{ sourceId: string; position: { x: number; y: number } }>,
+) {
+  boardsStore.duplicateNotesAt(boardId.value, copies)
+}
+
 function handleRendererEdit(noteId: string | null) {
   if (noteId) {
     boardsStore.startTitleEditing(noteId)
@@ -153,6 +159,7 @@ onBeforeUnmount(() => {
         :grid-visible="gridVisible"
         @selection-change="boardsStore.selectNotes"
         @move="handleRendererMove"
+        @duplicate="handleRendererDuplicate"
         @add="boardsStore.addNote(boardId, $event)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
         @edit-change="handleRendererEdit"
