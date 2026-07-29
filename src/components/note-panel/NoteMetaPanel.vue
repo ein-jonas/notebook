@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { VueDatePicker } from '@vuepic/vue-datepicker'
 import { computed, onBeforeUnmount, watch } from 'vue'
-import '@vuepic/vue-datepicker/dist/main.css'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
@@ -23,11 +21,6 @@ function commonValue<Key extends keyof PostIt>(key: Key): PostIt[Key] | '' {
   const first = props.notes[0]?.[key]
   return props.notes.every((item) => item[key] === first) ? (first ?? '') : ''
 }
-
-const dateValue = computed<string | null>({
-  get: () => commonValue('dueDate') || null,
-  set: (value) => emit('update', { dueDate: value ?? '' }),
-})
 
 const editor = useEditor({
   content: note.value?.details ?? '',
@@ -120,15 +113,11 @@ onBeforeUnmount(() => editor.value?.destroy())
 
       <label class="field">
         <span>Fällig am</span>
-        <VueDatePicker
-          v-model="dateValue"
-          model-type="yyyy-MM-dd"
-          format="dd.MM.yyyy"
-          locale="de"
-          :enable-time-picker="false"
-          :auto-apply="true"
-          :clearable="true"
-          placeholder="Datum wählen"
+        <input
+          type="date"
+          :value="commonValue('dueDate')"
+          aria-label="Fälligkeitsdatum"
+          @input="emit('update', { dueDate: ($event.target as HTMLInputElement).value })"
         />
       </label>
 
@@ -249,25 +238,6 @@ input {
   font: inherit;
   color: var(--ink);
   background: white;
-}
-
-:deep(.dp__main) {
-  width: 100%;
-  --dp-font-family: var(--font-body);
-  --dp-primary-color: var(--accent);
-  --dp-border-color: var(--line);
-  --dp-border-radius: 10px;
-}
-
-:deep(.dp__input) {
-  min-height: 44px;
-  border-color: var(--line);
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-:deep(.dp__input_focus) {
-  border-color: var(--accent);
 }
 
 textarea {
