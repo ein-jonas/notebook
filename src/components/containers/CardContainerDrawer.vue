@@ -3,11 +3,14 @@ import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import type { PostIt } from '@/types/board'
 
-defineProps<{ title: string; notes: PostIt[] }>()
+withDefaults(defineProps<{ title: string; notes: PostIt[]; canExplode?: boolean }>(), {
+  canExplode: false,
+})
 const emit = defineEmits<{
   close: []
   place: [noteId: string]
   delete: [noteId: string]
+  explode: []
 }>()
 
 function startDrag(event: DragEvent, noteId: string) {
@@ -49,7 +52,12 @@ function startDrag(event: DragEvent, noteId: string) {
       <p>Quick-Add-Notizen erscheinen automatisch hier.</p>
     </div>
 
-    <footer>Ziehe eine Karte direkt aus dieser Liste auf das Board.</footer>
+    <footer>
+      <span>Ziehe eine Karte direkt aus dieser Liste auf das Board.</span>
+      <BaseButton v-if="canExplode" variant="secondary" @click="emit('explode')">
+        Stapel auflösen
+      </BaseButton>
+    </footer>
   </aside>
 </template>
 
@@ -142,6 +150,8 @@ footer {
 }
 
 footer {
+  display: grid;
+  gap: 10px;
   padding: 15px 20px;
   border-top: 1px solid var(--line);
   text-align: center;

@@ -124,6 +124,19 @@ function arrangeSelectionAsTable() {
   })
 }
 
+function explodeOpenStack() {
+  const stack = openStack.value
+  if (!stack?.position || openStackNotes.value.length === 0) return
+  const notesAtStackPosition = openStackNotes.value.map((note) => ({
+    ...note,
+    position: { ...stack.position! },
+  }))
+  arrangeAsTable(notesAtStackPosition).forEach(({ item, position }) => {
+    boardsStore.placeNoteOnBoard(boardId.value, item.id, position)
+  })
+  openStackId.value = null
+}
+
 function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) {
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
 }
@@ -264,9 +277,11 @@ onBeforeUnmount(() => {
           v-if="openStack"
           :title="openStack.title"
           :notes="openStackNotes"
+          can-explode
           @close="openStackId = null"
           @place="placeFromInbox"
           @delete="boardsStore.deleteNote(boardId, $event)"
+          @explode="explodeOpenStack"
         />
       </Transition>
       <Transition name="panel">
