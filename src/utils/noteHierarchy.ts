@@ -121,3 +121,56 @@ export function moveHierarchyNode(
   }
   return [...patches.values()]
 }
+
+export function layoutHierarchy(notes: PostIt[]) {
+  if (notes.length === 0) return []
+
+  const notesById = new Map(notes.map((note) => [note.id, note]))
+  const childrenByParent = new Map<string | null, PostIt[]>()
+  notes.forEach((note) => {
+    const parentId = note.parentId && notesById.has(note.parentId) ? note.parentId : null
+    const children = childrenByParent.get(parentId) ?? []
+    children.push(note)
+    childrenByParent.set(parentId, children)
+  })
+  childrenByParent.forEach((children) =>
+    children.sort((first, second) => first.order - second.order),
+  )
+
+  const origin = {
+    x: Math.round(Math.min(...notes.map((note) => note.position.x)) / GRID_SIZE) * GRID_SIZE,
+    y: Math.round(Math.min(...notes.map((note) => note.position.y)) / GRID_SIZE) * GRID_SIZE,
+  }
+  const occupiedColumns = new Map<number, Set<number>>()
+  const positions: Array<{ id: string; position: { x: number; y: number } }> = []
+  const visited = new Set<string>()
+
+  const place = (note: PostIt, depth: number, preferredColumn: number) => {
+    if (visited.has(note.id)) return preferredColumn
+    visited.add(note.id)
+    const occupied = occupiedColumns.get(depth) ?? new Set<number>()
+    let column = preferredColumn
+    while (occupied.has(column)) column += 1
+    occupied.add(column)
+    occupiedColumns.set(depth, occupied)
+    positions.push({
+      id: note.id,
+      position: {
+        x: origin.x + column * GRID_SIZE,
+        y: origin.y + depth * GRID_SIZE,
+      },
+    })
+
+    let childColumn = column
+    childrenByParent.get(note.id)?.forEach((child) => {
+      childColumn = place(child, depth + 1, childColumn) + 1
+    })
+    return column
+  }
+
+  childrenByParent.get(null)?.forEach((root, index) => place(root, 0, index))
+  notes
+    .filter((note) => !visited.has(note.id))
+    .forEach((note) => place(note, 0, occupiedColumns.get(0)?.size ?? 0))
+  return positions
+}

@@ -12,7 +12,7 @@ import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
 import { arrangeAsTable } from '@/utils/arrangeNotes'
 import { exportBoard } from '@/utils/exportBoard'
-import { inferHierarchyFromPositions } from '@/utils/noteHierarchy'
+import { inferHierarchyFromPositions, layoutHierarchy } from '@/utils/noteHierarchy'
 
 const route = useRoute()
 const router = useRouter()
@@ -99,8 +99,22 @@ function createHierarchyFromSelection() {
 }
 
 function updateHierarchy(patches: Array<{ id: string; parentId: string | null; order: number }>) {
-  patches.forEach(({ id, parentId, order }) => {
-    boardsStore.updateNote(boardId.value, id, { parentId, order })
+  if (!board.value) return
+  const patchesById = new Map(patches.map((patch) => [patch.id, patch]))
+  const nextNotes = board.value.notes.map((note) => ({
+    ...note,
+    ...patchesById.get(note.id),
+  }))
+  const positionsById = new Map(
+    layoutHierarchy(nextNotes).map(({ id, position }) => [id, position]),
+  )
+  nextNotes.forEach((note) => {
+    const hierarchyPatch = patchesById.get(note.id)
+    const position = positionsById.get(note.id)
+    boardsStore.updateNote(boardId.value, note.id, {
+      ...(hierarchyPatch ? { parentId: hierarchyPatch.parentId, order: hierarchyPatch.order } : {}),
+      ...(position ? { position } : {}),
+    })
   })
 }
 
