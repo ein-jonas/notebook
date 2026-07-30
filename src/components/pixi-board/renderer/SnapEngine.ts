@@ -37,20 +37,16 @@ export class SnapEngine {
     if (moving.length > 0) {
       const left = Math.min(...moving.map((note) => note.position.x))
       const top = Math.min(...moving.map((note) => note.position.y))
-      const right = Math.max(...moving.map((note) => note.position.x + POST_IT_SIZE))
-      const bottom = Math.max(...moving.map((note) => note.position.y + POST_IT_SIZE))
       const gridX = Math.round(left / GRID_SIZE) * GRID_SIZE
       const gridY = Math.round(top / GRID_SIZE) * GRID_SIZE
 
       if (Math.abs(gridX - left) <= SNAP_DISTANCE) {
         bestX = Math.abs(gridX - left)
         deltaX = gridX - left
-        xLine = { axis: 'x', value: gridX, from: top - 24, to: bottom + 24 }
       }
       if (Math.abs(gridY - top) <= SNAP_DISTANCE) {
         bestY = Math.abs(gridY - top)
         deltaY = gridY - top
-        yLine = { axis: 'y', value: gridY, from: left - 24, to: right + 24 }
       }
     }
 
