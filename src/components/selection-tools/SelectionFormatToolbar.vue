@@ -5,7 +5,6 @@ defineProps<{ count: number }>()
 const emit = defineEmits<{
   alignGrid: []
   arrangeTable: []
-  createHierarchy: []
   delete: []
 }>()
 </script>
@@ -18,13 +17,6 @@ const emit = defineEmits<{
     </BaseButton>
     <BaseButton variant="ghost" title="Auswahl als Tabelle anordnen" @click="emit('arrangeTable')">
       ▦ Als Tabelle
-    </BaseButton>
-    <BaseButton
-      variant="ghost"
-      title="Hierarchie aus der räumlichen Anordnung erkennen"
-      @click="emit('createHierarchy')"
-    >
-      ⎇ Hierarchie
     </BaseButton>
     <BaseButton variant="danger" title="Ausgewählte Post-its löschen" @click="emit('delete')">
       Entfernen

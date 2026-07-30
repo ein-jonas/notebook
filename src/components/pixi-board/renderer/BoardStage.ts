@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js'
+import { Container } from 'pixi.js'
 
 import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { PostIt } from '@/types/board'
@@ -15,19 +15,15 @@ export class BoardStage {
   readonly grid = new GridLayer()
   readonly helperLines = new HelperLines()
   readonly selection = new SelectionLayer()
-  private readonly hierarchy = new Graphics()
   private readonly noteLayer = new Container()
   private readonly duplicatePreviewLayer = new Container()
   private readonly noteViews = new Map<string, PostItView>()
-  private readonly parentIds = new Map<string, string | null>()
-  private readonly noteOrders = new Map<string, number>()
   private readonly duplicatePreviews = new Map<string, PostItView>()
   private viewport: Viewport = { x: 0, y: 0, scale: 1 }
 
   constructor() {
     this.world.addChild(
       this.grid,
-      this.hierarchy,
       this.noteLayer,
       this.duplicatePreviewLayer,
       this.helperLines,
@@ -38,12 +34,6 @@ export class BoardStage {
 
   setNotes(notes: PostIt[], selectedIds: string[]) {
     const incomingIds = new Set(notes.map((note) => note.id))
-    this.parentIds.clear()
-    this.noteOrders.clear()
-    notes.forEach((note) => {
-      this.parentIds.set(note.id, note.parentId)
-      this.noteOrders.set(note.id, note.order)
-    })
     this.noteViews.forEach((view, id) => {
       if (!incomingIds.has(id)) {
         this.noteLayer.removeChild(view)
@@ -62,7 +52,6 @@ export class BoardStage {
       view.update(note)
       view.setSelected(selectedIds.includes(note.id))
     })
-    this.drawHierarchy()
   }
 
   setSelected(selectedIds: string[]) {
@@ -122,69 +111,6 @@ export class BoardStage {
   moveNotes(positions: Array<{ id: string; position: Point }>) {
     positions.forEach(({ id, position }) => {
       this.noteViews.get(id)?.position.set(position.x, position.y)
-    })
-    this.drawHierarchy()
-  }
-
-  private drawHierarchy() {
-    this.hierarchy.clear()
-    const childrenByParent = new Map<string, string[]>()
-    this.parentIds.forEach((parentId, noteId) => {
-      if (!parentId) return
-      const children = childrenByParent.get(parentId) ?? []
-      children.push(noteId)
-      childrenByParent.set(parentId, children)
-    })
-
-    childrenByParent.forEach((childIds, parentId) => {
-      const parent = this.noteViews.get(parentId)
-      const sortedChildIds = childIds.sort(
-        (first, second) => (this.noteOrders.get(first) ?? 0) - (this.noteOrders.get(second) ?? 0),
-      )
-      const firstChild = this.noteViews.get(sortedChildIds[0])
-      if (!parent || !firstChild) return
-      const parentCenter = {
-        x: parent.x + POST_IT_SIZE / 2,
-        y: parent.y + POST_IT_SIZE / 2,
-      }
-      const childCenter = {
-        x: firstChild.x + POST_IT_SIZE / 2,
-        y: firstChild.y + POST_IT_SIZE / 2,
-      }
-      const distance = Math.hypot(childCenter.x - parentCenter.x, childCenter.y - parentCenter.y)
-      if (distance === 0) return
-      const direction = {
-        x: (childCenter.x - parentCenter.x) / distance,
-        y: (childCenter.y - parentCenter.y) / distance,
-      }
-      const perpendicular = { x: -direction.y, y: direction.x }
-      const center = {
-        x: (parentCenter.x + childCenter.x) / 2,
-        y: (parentCenter.y + childCenter.y) / 2,
-      }
-      const tip = { x: center.x + direction.x * 7, y: center.y + direction.y * 7 }
-      const back = { x: center.x - direction.x * 6, y: center.y - direction.y * 6 }
-
-      this.hierarchy
-        .moveTo(tip.x, tip.y)
-        .lineTo(back.x + perpendicular.x * 6, back.y + perpendicular.y * 6)
-        .lineTo(back.x - perpendicular.x * 6, back.y - perpendicular.y * 6)
-        .closePath()
-        .fill({ color: 0x5278ff, alpha: 0.82 })
-
-      sortedChildIds.slice(1).forEach((childId, index) => {
-        const previous = this.noteViews.get(sortedChildIds[index])
-        const child = this.noteViews.get(childId)
-        if (!previous || !child) return
-        const separator = {
-          x: (previous.x + POST_IT_SIZE + child.x) / 2,
-          y: (previous.y + child.y) / 2 + POST_IT_SIZE / 2,
-        }
-        this.hierarchy
-          .moveTo(separator.x, separator.y - 8)
-          .lineTo(separator.x, separator.y + 8)
-          .stroke({ color: 0x5278ff, alpha: 0.82, width: 3 })
-      })
     })
   }
 

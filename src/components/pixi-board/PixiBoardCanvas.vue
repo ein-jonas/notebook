@@ -2,7 +2,6 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
-import HierarchyDebugTree from '@/components/hierarchy/HierarchyDebugTree.vue'
 import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
 import type { NoteMove, Point } from '@/components/pixi-board/renderer/types'
 import type { PostIt } from '@/types/board'
@@ -22,7 +21,6 @@ const emit = defineEmits<{
   add: [position: Point]
   updateTitle: [noteId: string, title: string]
   editChange: [noteId: string | null]
-  hierarchyChange: [patches: Array<{ id: string; parentId: string | null; order: number }>]
   toggleGrid: []
 }>()
 
@@ -92,11 +90,6 @@ defineExpose({
     <p v-if="notes.length === 0" class="pixi-board__empty">
       Doppelklick auf die Fläche – und die erste Idee ist da.
     </p>
-    <HierarchyDebugTree
-      v-if="notes.length > 0"
-      :notes="notes"
-      @change="emit('hierarchyChange', $event)"
-    />
     <div class="pixi-board__zoom">
       <BaseIconButton label="Verkleinern" @click="renderer?.zoomOut()">−</BaseIconButton>
       <BaseIconButton label="Ansicht zurücksetzen" @click="renderer?.resetView()">⌂</BaseIconButton>

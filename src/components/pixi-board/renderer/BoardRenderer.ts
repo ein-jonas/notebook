@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js'
 
-import { GRID_SIZE, POST_IT_SIZE } from '@/constants/boardLayout'
+import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { PostIt } from '@/types/board'
 
 import { BoardStage } from './BoardStage'
@@ -8,13 +8,9 @@ import { InputController } from './InputController'
 import { RenderLoop } from './RenderLoop'
 import { SnapEngine } from './SnapEngine'
 import { TextEditorOverlay } from './TextEditorOverlay'
-import type { NoteMove, Point, RendererEvents, RendererState } from './types'
-
-const HIERARCHY_DROP_DISTANCE = 64
-const HIERARCHY_MIN_OVERLAP = POST_IT_SIZE * 0.35
+import type { Point, RendererEvents, RendererState } from './types'
 
 interface DragState {
-  anchorId: string
   start: Point
   origins: Map<string, Point>
   preview: Array<{ id: string; position: Point }>
@@ -157,10 +153,8 @@ export class BoardRenderer {
           ? [...this.selectedIds, hit.noteId]
           : [hit.noteId]
       this.setSelection(ids)
-      const dragIds = this.withDescendants(ids)
-      const selected = new Set(dragIds)
+      const selected = new Set(ids)
       this.drag = {
-        anchorId: hit.noteId,
         start: point,
         origins: new Map(
           this.notes
@@ -254,9 +248,7 @@ export class BoardRenderer {
             this.drag.preview.map(({ id, position }) => ({ sourceId: id, position })),
           )
         } else {
-          const moves = this.getHierarchyDrop(this.drag.preview, this.drag.anchorId)
-          this.stage.moveNotes(moves)
-          this.events.notesMove(moves)
+          this.events.notesMove(this.drag.preview)
         }
       }
       this.drag = null
@@ -296,134 +288,6 @@ export class BoardRenderer {
     } else {
       this.events.noteAdd({ x: point.x - 105, y: point.y - 105 })
     }
-  }
-
-  private getHierarchyDrop(moves: NoteMove[], anchorId: string): NoteMove[] {
-    const anchorMove = moves.find((move) => move.id === anchorId)
-    const source = this.notes.find((note) => note.id === anchorId)
-    if (!anchorMove || !source) return moves
-
-    const movingIds = new Set(moves.map((move) => move.id))
-    const translateMoves = (
-      position: Point,
-      relationship: { parentId: string | null; order: number },
-    ) => {
-      const delta = {
-        x: position.x - anchorMove.position.x,
-        y: position.y - anchorMove.position.y,
-      }
-      return moves.map((move) => ({
-        ...move,
-        ...(move.id === anchorId ? relationship : {}),
-        position: {
-          x: move.position.x + delta.x,
-          y: move.position.y + delta.y,
-        },
-      }))
-    }
-    const parentById = new Map(this.notes.map((note) => [note.id, note.parentId]))
-    const isDescendant = (candidateId: string) => {
-      let parentId = parentById.get(candidateId)
-      const visited = new Set<string>()
-      while (parentId && !visited.has(parentId)) {
-        if (parentId === source.id) return true
-        visited.add(parentId)
-        parentId = parentById.get(parentId)
-      }
-      return false
-    }
-    const targets = this.notes.filter((note) => !movingIds.has(note.id) && !isDescendant(note.id))
-    const horizontalOverlap = (target: PostIt) =>
-      Math.min(anchorMove.position.x + POST_IT_SIZE, target.position.x + POST_IT_SIZE) -
-      Math.max(anchorMove.position.x, target.position.x)
-    const verticalOverlap = (target: PostIt) =>
-      Math.min(anchorMove.position.y + POST_IT_SIZE, target.position.y + POST_IT_SIZE) -
-      Math.max(anchorMove.position.y, target.position.y)
-
-    const childTarget = targets
-      .filter(
-        (target) =>
-          anchorMove.position.y >= target.position.y &&
-          Math.abs(anchorMove.position.y - (target.position.y + POST_IT_SIZE)) <=
-            HIERARCHY_DROP_DISTANCE &&
-          horizontalOverlap(target) >= HIERARCHY_MIN_OVERLAP,
-      )
-      .sort(
-        (first, second) =>
-          Math.abs(anchorMove.position.y - (first.position.y + POST_IT_SIZE)) -
-          Math.abs(anchorMove.position.y - (second.position.y + POST_IT_SIZE)),
-      )[0]
-    const siblingTarget = targets
-      .filter(
-        (target) =>
-          anchorMove.position.x >= target.position.x &&
-          Math.abs(anchorMove.position.x - (target.position.x + POST_IT_SIZE)) <=
-            HIERARCHY_DROP_DISTANCE &&
-          verticalOverlap(target) >= HIERARCHY_MIN_OVERLAP,
-      )
-      .sort(
-        (first, second) =>
-          Math.abs(anchorMove.position.x - (first.position.x + POST_IT_SIZE)) -
-          Math.abs(anchorMove.position.x - (second.position.x + POST_IT_SIZE)),
-      )[0]
-
-    if (childTarget) {
-      const childOrders = this.notes
-        .filter((note) => note.parentId === childTarget.id && !movingIds.has(note.id))
-        .map((note) => note.order)
-      return translateMoves(
-        {
-          x: childTarget.position.x,
-          y: childTarget.position.y + GRID_SIZE,
-        },
-        {
-          parentId: childTarget.id,
-          order: childOrders.length > 0 ? Math.max(...childOrders) + 1 : 0,
-        },
-      )
-    }
-
-    if (siblingTarget) {
-      return translateMoves(
-        {
-          x: siblingTarget.position.x + GRID_SIZE,
-          y: siblingTarget.position.y,
-        },
-        {
-          parentId: siblingTarget.parentId,
-          order: siblingTarget.order + 0.5,
-        },
-      )
-    }
-
-    if (!source.parentId) return moves
-    const rootOrders = this.notes
-      .filter((note) => note.parentId === null && !movingIds.has(note.id))
-      .map((note) => note.order)
-    return moves.map((move) => ({
-      ...move,
-      ...(move.id === anchorId
-        ? {
-            parentId: null,
-            order: rootOrders.length > 0 ? Math.max(...rootOrders) + 1 : 0,
-          }
-        : {}),
-    }))
-  }
-
-  private withDescendants(noteIds: string[]) {
-    const expanded = new Set(noteIds)
-    let changed = true
-    while (changed) {
-      changed = false
-      this.notes.forEach((note) => {
-        if (note.parentId && expanded.has(note.parentId) && !expanded.has(note.id)) {
-          expanded.add(note.id)
-          changed = true
-        }
-      })
-    }
-    return this.notes.filter((note) => expanded.has(note.id)).map((note) => note.id)
   }
 
   private handleTextInput(value: string) {

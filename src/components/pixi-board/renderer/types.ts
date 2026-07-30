@@ -8,8 +8,6 @@ export interface Point {
 export interface NoteMove {
   id: string
   position: Point
-  parentId?: string | null
-  order?: number
 }
 
 export interface Viewport {

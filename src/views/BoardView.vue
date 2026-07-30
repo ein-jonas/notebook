@@ -12,7 +12,6 @@ import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
 import { arrangeAsTable } from '@/utils/arrangeNotes'
 import { exportBoard } from '@/utils/exportBoard'
-import { inferHierarchyFromPositions, layoutHierarchy } from '@/utils/noteHierarchy'
 
 const route = useRoute()
 const router = useRouter()
@@ -92,38 +91,12 @@ function arrangeSelectionAsTable() {
   })
 }
 
-function createHierarchyFromSelection() {
-  inferHierarchyFromPositions(selectedNotes.value).forEach(({ id, parentId, order }) => {
-    boardsStore.updateNote(boardId.value, id, { parentId, order })
-  })
-}
-
-function updateHierarchy(patches: Array<{ id: string; parentId: string | null; order: number }>) {
-  if (!board.value) return
-  const patchesById = new Map(patches.map((patch) => [patch.id, patch]))
-  const nextNotes = board.value.notes.map((note) => ({
-    ...note,
-    ...patchesById.get(note.id),
-  }))
-  const positionsById = new Map(
-    layoutHierarchy(nextNotes).map(({ id, position }) => [id, position]),
-  )
-  nextNotes.forEach((note) => {
-    const hierarchyPatch = patchesById.get(note.id)
-    const position = positionsById.get(note.id)
-    boardsStore.updateNote(boardId.value, note.id, {
-      ...(hierarchyPatch ? { parentId: hierarchyPatch.parentId, order: hierarchyPatch.order } : {}),
-      ...(position ? { position } : {}),
-    })
-  })
-}
-
 function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) {
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
 }
 
 function handleRendererMove(moves: NoteMove[]) {
-  moves.forEach(({ id, ...patch }) => boardsStore.updateNote(boardId.value, id, patch))
+  moves.forEach(({ id, position }) => boardsStore.updateNote(boardId.value, id, { position }))
 }
 
 function handleRendererDuplicate(
@@ -194,7 +167,6 @@ onBeforeUnmount(() => {
         @add="boardsStore.addNote(boardId, $event)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
         @edit-change="handleRendererEdit"
-        @hierarchy-change="updateHierarchy"
         @toggle-grid="gridVisible = !gridVisible"
       />
       <Transition name="toolbar">
@@ -203,7 +175,6 @@ onBeforeUnmount(() => {
           :count="selectedNotes.length"
           @align-grid="alignSelectionToGrid"
           @arrange-table="arrangeSelectionAsTable"
-          @create-hierarchy="createHierarchyFromSelection"
           @delete="boardsStore.deleteNotes(boardId)"
         />
       </Transition>
