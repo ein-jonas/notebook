@@ -30,6 +30,15 @@ export class PostItView extends Container {
       fontWeight: '700',
     }),
   })
+  private readonly priority = new Text({
+    text: '',
+    style: new TextStyle({
+      fill: 0x2c2b27,
+      fontFamily: 'Manrope, system-ui, sans-serif',
+      fontSize: 24,
+      fontWeight: '800',
+    }),
+  })
 
   constructor(note: PostIt) {
     super()
@@ -38,7 +47,9 @@ export class PostItView extends Container {
     this.hitArea = new Rectangle(0, 0, POST_IT_SIZE, POST_IT_SIZE)
     this.title.position.set(22, 28)
     this.status.position.set(22, 181)
-    this.addChild(this.background, this.title, this.status, this.selection)
+    this.priority.anchor.set(0.5)
+    this.priority.position.set(187, 22)
+    this.addChild(this.background, this.title, this.status, this.priority, this.selection)
     this.update(note)
   }
 
@@ -46,7 +57,14 @@ export class PostItView extends Container {
     this.position.set(note.position.x, note.position.y)
     this.title.text = note.title
     this.status.text =
-      note.status === 'done' ? 'ERLEDIGT' : note.status === 'in-progress' ? 'LÄUFT' : 'OFFEN'
+      note.status === 'done'
+        ? 'ERLEDIGT'
+        : note.status === 'in-progress'
+          ? 'LÄUFT'
+          : note.status === 'open'
+            ? 'OFFEN'
+            : ''
+    this.priority.text = note.priority === 'high' ? '!' : note.priority === 'low' ? '↓' : ''
     this.background
       .clear()
       .rect(0, 0, POST_IT_SIZE, POST_IT_SIZE)
