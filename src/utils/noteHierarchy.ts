@@ -14,28 +14,37 @@ function byPosition(first: PostIt, second: PostIt) {
 export function inferHierarchyFromPositions(notes: PostIt[]): HierarchyPatch[] {
   if (notes.length === 0) return []
 
-  const ordered = [...notes].sort(byPosition)
-  const root = ordered[0]
-  const minX = Math.min(...notes.map((note) => note.position.x))
+  const minY = Math.min(...notes.map((note) => note.position.y))
   const depthById = new Map(
-    ordered.map((note) => [
-      note.id,
-      note.id === root.id ? -1 : Math.max(0, Math.round((note.position.x - minX) / GRID_SIZE)),
-    ]),
+    notes.map((note) => [note.id, Math.max(0, Math.round((note.position.y - minY) / GRID_SIZE))]),
+  )
+  const ordered = [...notes].sort(
+    (first, second) =>
+      (depthById.get(first.id) ?? 0) - (depthById.get(second.id) ?? 0) ||
+      first.position.x - second.position.x,
   )
   const orderByParent = new Map<string, number>()
 
-  return ordered.map((note, index) => {
-    if (index === 0) return { id: note.id, parentId: null, order: 0 }
-
+  return ordered.map((note) => {
     const depth = depthById.get(note.id) ?? 0
-    const candidates = ordered
-      .slice(0, index)
-      .filter((candidate) => (depthById.get(candidate.id) ?? -1) === depth - 1)
-    const parent = candidates.at(-1) ?? root
-    const order = orderByParent.get(parent.id) ?? 0
-    orderByParent.set(parent.id, order + 1)
-    return { id: note.id, parentId: parent.id, order }
+    if (depth === 0) {
+      const order = orderByParent.get('root') ?? 0
+      orderByParent.set('root', order + 1)
+      return { id: note.id, parentId: null, order }
+    }
+
+    const parent = ordered
+      .filter((candidate) => (depthById.get(candidate.id) ?? 0) === depth - 1)
+      .sort(
+        (first, second) =>
+          Math.abs(first.position.x - note.position.x) -
+          Math.abs(second.position.x - note.position.x),
+      )[0]
+    const parentId = parent?.id ?? null
+    const orderKey = parentId ?? 'root'
+    const order = orderByParent.get(orderKey) ?? 0
+    orderByParent.set(orderKey, order + 1)
+    return { id: note.id, parentId, order }
   })
 }
 
