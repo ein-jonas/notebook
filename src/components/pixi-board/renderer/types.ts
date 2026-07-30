@@ -5,6 +5,13 @@ export interface Point {
   y: number
 }
 
+export interface NoteMove {
+  id: string
+  position: Point
+  parentId?: string | null
+  order?: number
+}
+
 export interface Viewport {
   x: number
   y: number
@@ -13,7 +20,7 @@ export interface Viewport {
 
 export interface RendererEvents {
   selectionChange(noteIds: string[]): void
-  notesMove(positions: Array<{ id: string; position: Point }>): void
+  notesMove(positions: NoteMove[]): void
   notesDuplicate(copies: Array<{ sourceId: string; position: Point }>): void
   noteAdd(position: Point): void
   titleChange(noteId: string, title: string): void

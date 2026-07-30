@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
-import type { Point } from '@/components/pixi-board/renderer/types'
+import type { NoteMove, Point } from '@/components/pixi-board/renderer/types'
 import type { PostIt } from '@/types/board'
 import { formatHierarchyTree } from '@/utils/noteHierarchy'
 
@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   selectionChange: [noteIds: string[]]
-  move: [positions: Array<{ id: string; position: Point }>]
+  move: [positions: NoteMove[]]
   duplicate: [copies: Array<{ sourceId: string; position: Point }>]
   add: [position: Point]
   updateTitle: [noteId: string, title: string]
@@ -26,9 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const host = ref<HTMLElement>()
-const hierarchyDebug = computed(() =>
-  props.notes.some((note) => note.parentId) ? formatHierarchyTree(props.notes) : '',
-)
+const hierarchyDebug = computed(() => formatHierarchyTree(props.notes))
 let renderer: BoardRenderer | null = null
 let destroyed = false
 

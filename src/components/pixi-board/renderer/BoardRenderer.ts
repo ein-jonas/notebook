@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js'
 
-import { POST_IT_SIZE } from '@/constants/boardLayout'
+import { GRID_SIZE, POST_IT_SIZE } from '@/constants/boardLayout'
 import type { PostIt } from '@/types/board'
 
 import { BoardStage } from './BoardStage'
@@ -8,7 +8,10 @@ import { InputController } from './InputController'
 import { RenderLoop } from './RenderLoop'
 import { SnapEngine } from './SnapEngine'
 import { TextEditorOverlay } from './TextEditorOverlay'
-import type { Point, RendererEvents, RendererState } from './types'
+import type { NoteMove, Point, RendererEvents, RendererState } from './types'
+
+const HIERARCHY_DROP_DISTANCE = 64
+const HIERARCHY_MIN_OVERLAP = POST_IT_SIZE * 0.35
 
 interface DragState {
   start: Point
@@ -242,7 +245,9 @@ export class BoardRenderer {
             this.drag.preview.map(({ id, position }) => ({ sourceId: id, position })),
           )
         } else {
-          this.events.notesMove(this.drag.preview)
+          const moves = this.getHierarchyDrop(this.drag.preview)
+          this.stage.moveNotes(moves)
+          this.events.notesMove(moves)
         }
       }
       this.drag = null
@@ -282,6 +287,92 @@ export class BoardRenderer {
     } else {
       this.events.noteAdd({ x: point.x - 105, y: point.y - 105 })
     }
+  }
+
+  private getHierarchyDrop(moves: NoteMove[]): NoteMove[] {
+    if (moves.length !== 1) return moves
+
+    const move = moves[0]
+    const source = this.notes.find((note) => note.id === move.id)
+    if (!source) return moves
+    const parentById = new Map(this.notes.map((note) => [note.id, note.parentId]))
+    const isDescendant = (candidateId: string) => {
+      let parentId = parentById.get(candidateId)
+      const visited = new Set<string>()
+      while (parentId && !visited.has(parentId)) {
+        if (parentId === source.id) return true
+        visited.add(parentId)
+        parentId = parentById.get(parentId)
+      }
+      return false
+    }
+    const targets = this.notes.filter((note) => note.id !== source.id && !isDescendant(note.id))
+    const horizontalOverlap = (target: PostIt) =>
+      Math.min(move.position.x + POST_IT_SIZE, target.position.x + POST_IT_SIZE) -
+      Math.max(move.position.x, target.position.x)
+    const verticalOverlap = (target: PostIt) =>
+      Math.min(move.position.y + POST_IT_SIZE, target.position.y + POST_IT_SIZE) -
+      Math.max(move.position.y, target.position.y)
+
+    const childTarget = targets
+      .filter(
+        (target) =>
+          move.position.y >= target.position.y &&
+          Math.abs(move.position.y - (target.position.y + POST_IT_SIZE)) <=
+            HIERARCHY_DROP_DISTANCE &&
+          horizontalOverlap(target) >= HIERARCHY_MIN_OVERLAP,
+      )
+      .sort(
+        (first, second) =>
+          Math.abs(move.position.y - (first.position.y + POST_IT_SIZE)) -
+          Math.abs(move.position.y - (second.position.y + POST_IT_SIZE)),
+      )[0]
+    const siblingTarget = targets
+      .filter(
+        (target) =>
+          move.position.x >= target.position.x &&
+          Math.abs(move.position.x - (target.position.x + POST_IT_SIZE)) <=
+            HIERARCHY_DROP_DISTANCE &&
+          verticalOverlap(target) >= HIERARCHY_MIN_OVERLAP,
+      )
+      .sort(
+        (first, second) =>
+          Math.abs(move.position.x - (first.position.x + POST_IT_SIZE)) -
+          Math.abs(move.position.x - (second.position.x + POST_IT_SIZE)),
+      )[0]
+
+    if (childTarget) {
+      const childOrders = this.notes
+        .filter((note) => note.parentId === childTarget.id && note.id !== source.id)
+        .map((note) => note.order)
+      return [
+        {
+          id: source.id,
+          parentId: childTarget.id,
+          order: childOrders.length > 0 ? Math.max(...childOrders) + 1 : 0,
+          position: {
+            x: childTarget.position.x,
+            y: childTarget.position.y + GRID_SIZE,
+          },
+        },
+      ]
+    }
+
+    if (siblingTarget) {
+      return [
+        {
+          id: source.id,
+          parentId: siblingTarget.parentId,
+          order: siblingTarget.order + 0.5,
+          position: {
+            x: siblingTarget.position.x + GRID_SIZE,
+            y: siblingTarget.position.y,
+          },
+        },
+      ]
+    }
+
+    return moves
   }
 
   private handleTextInput(value: string) {

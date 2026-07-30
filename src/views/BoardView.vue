@@ -6,6 +6,7 @@ import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
+import type { NoteMove } from '@/components/pixi-board/renderer/types'
 import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
 import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
@@ -101,8 +102,8 @@ function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) 
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
 }
 
-function handleRendererMove(positions: Array<{ id: string; position: { x: number; y: number } }>) {
-  positions.forEach(({ id, position }) => boardsStore.updateNote(boardId.value, id, { position }))
+function handleRendererMove(moves: NoteMove[]) {
+  moves.forEach(({ id, ...patch }) => boardsStore.updateNote(boardId.value, id, patch))
 }
 
 function handleRendererDuplicate(
