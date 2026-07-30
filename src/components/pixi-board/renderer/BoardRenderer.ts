@@ -70,8 +70,8 @@ export class BoardRenderer {
         this.pointerPosition = this.stage.screenToWorld(point)
       },
       primaryStart: (point, modifiers) => this.handlePrimaryStart(point, modifiers),
-      primaryMove: (point) => this.handlePrimaryMove(point),
-      primaryEnd: (point) => this.handlePrimaryEnd(point),
+      primaryMove: (point, modifiers) => this.handlePrimaryMove(point, modifiers),
+      primaryEnd: (point, modifiers) => this.handlePrimaryEnd(point, modifiers),
       pan: (delta) => this.panBy(delta),
       zoom: (point, delta) => this.zoomAt(point, delta),
       doubleClick: (point) => this.handleDoubleClick(point),
@@ -147,9 +147,18 @@ export class BoardRenderer {
     this.stage.selection.drawSelection(point, point)
   }
 
-  private handlePrimaryMove(screenPoint: Point) {
+  private handlePrimaryMove(screenPoint: Point, modifiers: { duplicate: boolean }) {
     const point = this.stage.screenToWorld(screenPoint)
     if (this.drag) {
+      if (this.drag.duplicate !== modifiers.duplicate) {
+        this.drag.duplicate = modifiers.duplicate
+        if (this.drag.duplicate) {
+          this.stage.moveNotes([...this.drag.origins].map(([id, position]) => ({ id, position })))
+        } else {
+          this.stage.hideDuplicatePreview()
+          if (this.drag.moved) this.stage.bringNotesToFront([...this.drag.origins.keys()])
+        }
+      }
       const delta = { x: point.x - this.drag.start.x, y: point.y - this.drag.start.y }
       if (!this.drag.moved && Math.abs(delta.x) + Math.abs(delta.y) > 2) {
         this.drag.moved = true
@@ -183,8 +192,9 @@ export class BoardRenderer {
     }
   }
 
-  private handlePrimaryEnd(screenPoint: Point) {
+  private handlePrimaryEnd(screenPoint: Point, modifiers: { duplicate: boolean }) {
     if (this.drag) {
+      this.handlePrimaryMove(screenPoint, modifiers)
       if (this.drag.moved && this.drag.preview.length > 0) {
         if (this.drag.duplicate) {
           this.events.notesDuplicate(
