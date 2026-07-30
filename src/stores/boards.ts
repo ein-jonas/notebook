@@ -15,6 +15,8 @@ function cloneNote(note: PostIt): PostIt {
     dueDate: note.dueDate,
     parentId: note.parentId,
     order: note.order,
+    containerId: note.containerId,
+    containerOrder: note.containerOrder,
     position: { x: note.position.x, y: note.position.y },
     createdAt: note.createdAt,
     updatedAt: note.updatedAt,
@@ -32,6 +34,10 @@ export const useBoardsStore = defineStore('boards', () => {
   watch(boards, (value) => localBoardRepository.save(value), { deep: true })
 
   const getBoard = computed(() => (id: string) => boards.value.find((board) => board.id === id))
+  const getInbox = computed(
+    () => (boardId: string) =>
+      getBoard.value(boardId)?.containers.find((container) => container.type === 'inbox'),
+  )
 
   function createBoard(name = 'Neues Board') {
     const now = new Date().toISOString()
@@ -39,6 +45,16 @@ export const useBoardsStore = defineStore('boards', () => {
       id: crypto.randomUUID(),
       name,
       notes: [],
+      containers: [
+        {
+          id: crypto.randomUUID(),
+          type: 'inbox',
+          title: 'Inbox',
+          position: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
       createdAt: now,
       updatedAt: now,
     }
@@ -67,6 +83,8 @@ export const useBoardsStore = defineStore('boards', () => {
       dueDate: '',
       parentId: null,
       order: board.notes.length,
+      containerId: null,
+      containerOrder: 0,
       position,
       createdAt: now,
       updatedAt: now,
@@ -76,6 +94,38 @@ export const useBoardsStore = defineStore('boards', () => {
     selectedNoteIds.value = [note.id]
     editingNoteId.value = note.id
     selectTitleOnEdit.value = true
+  }
+
+  function addQuickNote(boardId: string, title: string) {
+    const board = getBoard.value(boardId)
+    const inbox = getInbox.value(boardId)
+    const trimmedTitle = title.trim()
+    if (!board || !inbox || !trimmedTitle) return
+    const now = new Date().toISOString()
+    const inboxCount = board.notes.filter((note) => note.containerId === inbox.id).length
+    const note: PostIt = {
+      id: crypto.randomUUID(),
+      title: trimmedTitle,
+      details: '',
+      color: lastSelectedColor.value,
+      priority: 'medium',
+      status: 'open',
+      dueDate: '',
+      parentId: null,
+      order: board.notes.length,
+      containerId: inbox.id,
+      containerOrder: inboxCount,
+      position: { x: 0, y: 0 },
+      createdAt: now,
+      updatedAt: now,
+    }
+    board.notes.push(note)
+    board.updatedAt = now
+    return note
+  }
+
+  function placeNoteOnBoard(boardId: string, noteId: string, position: { x: number; y: number }) {
+    updateNote(boardId, noteId, { containerId: null, containerOrder: 0, position })
   }
 
   function updateNote(boardId: string, noteId: string, patch: Partial<PostIt>) {
@@ -215,9 +265,12 @@ export const useBoardsStore = defineStore('boards', () => {
     editingNoteId,
     selectTitleOnEdit,
     getBoard,
+    getInbox,
     createBoard,
     renameBoard,
     addNote,
+    addQuickNote,
+    placeNoteOnBoard,
     updateNote,
     deleteNote,
     deleteNotes,

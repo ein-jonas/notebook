@@ -4,12 +4,23 @@ const STORAGE_KEY = 'pinboard.boards.v1'
 
 const sampleBoards = (): Board[] => {
   const now = new Date().toISOString()
+  const inboxId = crypto.randomUUID()
   return [
     {
       id: crypto.randomUUID(),
       name: 'Produktideen',
       createdAt: now,
       updatedAt: now,
+      containers: [
+        {
+          id: inboxId,
+          type: 'inbox',
+          title: 'Inbox',
+          position: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
       notes: [
         {
           id: crypto.randomUUID(),
@@ -21,6 +32,8 @@ const sampleBoards = (): Board[] => {
           dueDate: '',
           parentId: null,
           order: 0,
+          containerId: null,
+          containerOrder: 0,
           position: { x: 180, y: 140 },
           createdAt: now,
           updatedAt: now,
@@ -35,6 +48,8 @@ const sampleBoards = (): Board[] => {
           dueDate: '',
           parentId: null,
           order: 1,
+          containerId: null,
+          containerOrder: 0,
           position: { x: 470, y: 290 },
           createdAt: now,
           updatedAt: now,
@@ -53,12 +68,29 @@ export const localBoardRepository: BoardRepository = {
       const boards = JSON.parse(value) as Board[]
       return boards.map((board) => ({
         ...board,
+        containers:
+          Array.isArray(board.containers) &&
+          board.containers.some((container) => container.type === 'inbox')
+            ? board.containers
+            : [
+                ...(Array.isArray(board.containers) ? board.containers : []),
+                {
+                  id: crypto.randomUUID(),
+                  type: 'inbox' as const,
+                  title: 'Inbox',
+                  position: null,
+                  createdAt: board.createdAt,
+                  updatedAt: board.updatedAt,
+                },
+              ],
         notes: board.notes.map((note, index) => ({
           ...note,
           priority: note.priority || 'medium',
           status: note.status || 'open',
           parentId: typeof note.parentId === 'string' ? note.parentId : null,
           order: Number.isFinite(note.order) ? note.order : index,
+          containerId: typeof note.containerId === 'string' ? note.containerId : null,
+          containerOrder: Number.isFinite(note.containerOrder) ? note.containerOrder : 0,
         })),
       }))
     } catch {

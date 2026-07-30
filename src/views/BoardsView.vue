@@ -21,7 +21,12 @@ function createBoard() {
         <h1>Raum für deine besten Gedanken.</h1>
         <p>Erstelle Boards, sammle Ideen und bringe sie frei in Form.</p>
       </div>
-      <BaseButton variant="primary" @click="createBoard">＋ Neues Board</BaseButton>
+      <div class="boards-header__actions">
+        <BaseButton variant="secondary" @click="router.push({ name: 'quick-add' })">
+          ＋ Quick Add
+        </BaseButton>
+        <BaseButton variant="primary" @click="createBoard">＋ Neues Board</BaseButton>
+      </div>
     </header>
 
     <section class="board-list" aria-label="Deine Boards">
@@ -34,7 +39,7 @@ function createBoard() {
       >
         <div class="board-card__preview">
           <span
-            v-for="(note, index) in board.notes.slice(0, 4)"
+            v-for="(note, index) in board.notes.filter((note) => !note.containerId).slice(0, 4)"
             :key="note.id"
             class="mini-note"
             :style="{ background: note.color, '--index': index }"
@@ -66,6 +71,11 @@ function createBoard() {
   justify-content: space-between;
   gap: 32px;
   margin: 0 auto 54px;
+}
+
+.boards-header__actions {
+  display: flex;
+  gap: 10px;
 }
 
 .brand {
@@ -166,6 +176,11 @@ p {
 
 @media (max-width: 720px) {
   .boards-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .boards-header__actions {
     align-items: stretch;
     flex-direction: column;
   }

@@ -21,6 +21,7 @@ const emit = defineEmits<{
   add: [position: Point]
   updateTitle: [noteId: string, title: string]
   editChange: [noteId: string | null]
+  placeNote: [noteId: string, position: Point]
   toggleGrid: []
 }>()
 
@@ -36,6 +37,17 @@ function syncState() {
     selectTitleOnEdit: props.selectTitleOnEdit,
     gridVisible: props.gridVisible,
   })
+}
+
+function handleDrop(event: DragEvent) {
+  const noteId = event.dataTransfer?.getData('application/x-pinboard-note')
+  if (!noteId || !host.value || !renderer) return
+  const bounds = host.value.getBoundingClientRect()
+  const point = renderer.getWorldPosition({
+    x: event.clientX - bounds.left,
+    y: event.clientY - bounds.top,
+  })
+  emit('placeNote', noteId, { x: point.x - 105, y: point.y - 105 })
 }
 
 watch(
@@ -86,7 +98,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="host" class="pixi-board">
+  <div ref="host" class="pixi-board" @dragover.prevent @drop.prevent="handleDrop">
     <p v-if="notes.length === 0" class="pixi-board__empty">
       Doppelklick auf die Fläche – und die erste Idee ist da.
     </p>

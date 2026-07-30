@@ -136,6 +136,10 @@ export class BoardRenderer {
     return { ...this.pointerPosition }
   }
 
+  getWorldPosition(screenPoint: Point): Point {
+    return this.stage.screenToWorld(screenPoint)
+  }
+
   private get center(): Point {
     return { x: this.host.clientWidth / 2, y: this.host.clientHeight / 2 }
   }

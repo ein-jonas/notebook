@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import CardContainerDrawer from '@/components/containers/CardContainerDrawer.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
 import type { NoteMove } from '@/components/pixi-board/renderer/types'
@@ -18,12 +19,21 @@ const router = useRouter()
 const boardsStore = useBoardsStore()
 const boardCanvas = ref<InstanceType<typeof PixiBoardCanvas>>()
 const editingName = ref(false)
+const inboxOpen = ref(false)
 const gridVisible = ref(localStorage.getItem('pinboard.grid-visible') !== 'false')
 
 const boardId = computed(() => String(route.params.boardId))
 const board = computed(() => boardsStore.getBoard(boardId.value))
-const selectedNotes = computed(
-  () => board.value?.notes.filter((note) => boardsStore.selectedNoteIds.includes(note.id)) ?? [],
+const inbox = computed(() => boardsStore.getInbox(boardId.value))
+const boardNotes = computed(() => board.value?.notes.filter((note) => !note.containerId) ?? [])
+const inboxNotes = computed(
+  () =>
+    board.value?.notes
+      .filter((note) => note.containerId === inbox.value?.id)
+      .sort((first, second) => first.containerOrder - second.containerOrder) ?? [],
+)
+const selectedNotes = computed(() =>
+  boardNotes.value.filter((note) => boardsStore.selectedNoteIds.includes(note.id)),
 )
 
 watch(
@@ -105,12 +115,21 @@ function handleRendererDuplicate(
   boardsStore.duplicateNotesAt(boardId.value, copies)
 }
 
+function placeFromInbox(noteId: string, position = boardCanvas.value?.getPointerPosition()) {
+  boardsStore.placeNoteOnBoard(boardId.value, noteId, position ?? { x: 220, y: 180 })
+}
+
 function handleRendererEdit(noteId: string | null) {
   if (noteId) {
     boardsStore.startTitleEditing(noteId)
   } else {
     boardsStore.stopTitleEditing()
   }
+}
+
+function toggleInbox() {
+  inboxOpen.value = !inboxOpen.value
+  if (inboxOpen.value) boardsStore.selectNotes([])
 }
 
 onMounted(() => {
@@ -148,6 +167,17 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="board-toolbar__actions">
+        <BaseButton
+          variant="secondary"
+          @click="router.push({ name: 'quick-add', query: { boardId } })"
+        >
+          ＋ Quick Add
+        </BaseButton>
+        <button class="inbox-button" type="button" @click="toggleInbox">
+          <span aria-hidden="true">▰</span>
+          Inbox
+          <strong v-if="inboxNotes.length > 0">{{ inboxNotes.length }}</strong>
+        </button>
         <BaseButton variant="secondary" @click="exportBoard(board)">⇩ Exportieren</BaseButton>
         <BaseButton variant="primary" @click="boardsStore.addNote(boardId)">＋ Post-it</BaseButton>
       </div>
@@ -156,17 +186,23 @@ onBeforeUnmount(() => {
     <section class="workspace">
       <PixiBoardCanvas
         ref="boardCanvas"
-        :notes="board.notes"
+        :notes="boardNotes"
         :selected-ids="boardsStore.selectedNoteIds"
         :editing-id="boardsStore.editingNoteId"
         :select-title-on-edit="boardsStore.selectTitleOnEdit"
         :grid-visible="gridVisible"
-        @selection-change="boardsStore.selectNotes"
+        @selection-change="
+          (noteIds) => {
+            inboxOpen = false
+            boardsStore.selectNotes(noteIds)
+          }
+        "
         @move="handleRendererMove"
         @duplicate="handleRendererDuplicate"
         @add="boardsStore.addNote(boardId, $event)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
         @edit-change="handleRendererEdit"
+        @place-note="placeFromInbox"
         @toggle-grid="gridVisible = !gridVisible"
       />
       <Transition name="toolbar">
@@ -185,6 +221,16 @@ onBeforeUnmount(() => {
           @close="boardsStore.selectNotes([])"
           @update="handleBulkUpdate"
           @delete="boardsStore.deleteNotes(boardId)"
+        />
+      </Transition>
+      <Transition name="panel">
+        <CardContainerDrawer
+          v-if="inboxOpen"
+          title="Inbox"
+          :notes="inboxNotes"
+          @close="inboxOpen = false"
+          @place="placeFromInbox"
+          @delete="boardsStore.deleteNote(boardId, $event)"
         />
       </Transition>
     </section>
@@ -218,6 +264,33 @@ onBeforeUnmount(() => {
   min-width: 0;
   align-items: center;
   gap: 12px;
+}
+
+.inbox-button {
+  position: relative;
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 750;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.inbox-button strong {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 10px;
+  color: white;
+  font-size: 11px;
+  background: var(--accent);
 }
 
 .board-name {

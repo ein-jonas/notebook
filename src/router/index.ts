@@ -14,6 +14,11 @@ export const router = createRouter({
       component: () => import('@/views/BoardView.vue'),
     },
     {
+      path: '/quick-add',
+      name: 'quick-add',
+      component: () => import('@/views/QuickAddView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },
