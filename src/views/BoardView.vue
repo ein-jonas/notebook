@@ -8,6 +8,7 @@ import CardContainerDrawer from '@/components/containers/CardContainerDrawer.vue
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
 import type { NoteMove } from '@/components/pixi-board/renderer/types'
+import BoardQuickAddDialog from '@/components/quick-add/BoardQuickAddDialog.vue'
 import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
 import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
@@ -19,6 +20,7 @@ const router = useRouter()
 const boardsStore = useBoardsStore()
 const boardCanvas = ref<InstanceType<typeof PixiBoardCanvas>>()
 const editingName = ref(false)
+const quickAddOpen = ref(false)
 const inboxOpen = ref(false)
 const openStackId = ref<string | null>(null)
 const gridVisible = ref(localStorage.getItem('pinboard.grid-visible') !== 'false')
@@ -154,6 +156,11 @@ function toggleInbox() {
   if (inboxOpen.value) boardsStore.selectNotes([])
 }
 
+function addQuickNote(title: string) {
+  boardsStore.addQuickNote(boardId.value, title)
+  quickAddOpen.value = false
+}
+
 function openStackDrawer(stackId: string) {
   inboxOpen.value = false
   openStackId.value = stackId
@@ -195,12 +202,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="board-toolbar__actions">
-        <BaseButton
-          variant="secondary"
-          @click="router.push({ name: 'quick-add', query: { boardId } })"
-        >
-          ＋ Quick Add
-        </BaseButton>
+        <BaseButton variant="secondary" @click="quickAddOpen = true"> ＋ Quick Add </BaseButton>
         <button class="inbox-button" type="button" @click="toggleInbox">
           <span aria-hidden="true">▰</span>
           Inbox
@@ -278,6 +280,12 @@ onBeforeUnmount(() => {
         />
       </Transition>
     </section>
+    <BoardQuickAddDialog
+      :board-name="board.name"
+      :open="quickAddOpen"
+      @close="quickAddOpen = false"
+      @submit="addQuickNote"
+    />
   </main>
 </template>
 
