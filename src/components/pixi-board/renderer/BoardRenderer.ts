@@ -160,7 +160,9 @@ export class BoardRenderer {
         position: { x: origin.x + delta.x, y: origin.y + delta.y },
       }))
       const movingIds = new Set(proposed.map(({ id }) => id))
-      const stationary = this.notes.filter((note) => !movingIds.has(note.id))
+      const stationary = this.drag.duplicate
+        ? this.notes
+        : this.notes.filter((note) => !movingIds.has(note.id))
       const snap = this.snapEngine.calculate(proposed, stationary)
       this.drag.preview = proposed.map(({ id, position }) => ({
         id,
