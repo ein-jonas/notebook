@@ -151,7 +151,10 @@ export class BoardRenderer {
     const point = this.stage.screenToWorld(screenPoint)
     if (this.drag) {
       const delta = { x: point.x - this.drag.start.x, y: point.y - this.drag.start.y }
-      if (Math.abs(delta.x) + Math.abs(delta.y) > 2) this.drag.moved = true
+      if (!this.drag.moved && Math.abs(delta.x) + Math.abs(delta.y) > 2) {
+        this.drag.moved = true
+        if (!this.drag.duplicate) this.stage.bringNotesToFront([...this.drag.origins.keys()])
+      }
       const proposed = [...this.drag.origins].map(([id, origin]) => ({
         id,
         position: { x: origin.x + delta.x, y: origin.y + delta.y },

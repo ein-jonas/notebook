@@ -113,6 +113,16 @@ export class BoardStage {
     })
   }
 
+  bringNotesToFront(noteIds: string[]) {
+    noteIds.forEach((id) => {
+      const view = this.noteViews.get(id)
+      if (!view) return
+      this.noteLayer.setChildIndex(view, this.noteLayer.children.length - 1)
+      this.noteViews.delete(id)
+      this.noteViews.set(id, view)
+    })
+  }
+
   showDuplicatePreview(notes: PostIt[], positions: Array<{ id: string; position: Point }>) {
     const notesById = new Map(notes.map((note) => [note.id, note]))
     const visibleIds = new Set(positions.map(({ id }) => id))
