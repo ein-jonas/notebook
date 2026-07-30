@@ -78,9 +78,12 @@ function handleRename(event: Event) {
   editingName.value = false
 }
 
-function isEditingText(event: KeyboardEvent) {
-  const target = event.target as HTMLElement
-  return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
+function isEditingText(event: Event) {
+  const target = event.target
+  return (
+    target instanceof Element &&
+    Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
+  )
 }
 
 function handleKeyboard(event: KeyboardEvent) {
@@ -96,10 +99,50 @@ function handleKeyboard(event: KeyboardEvent) {
   } else if (modifier && event.key.toLowerCase() === 'x') {
     event.preventDefault()
     boardsStore.copyNotes(boardId.value, true)
-  } else if (modifier && event.key.toLowerCase() === 'v') {
-    event.preventDefault()
-    boardsStore.pasteNotes(boardId.value, boardCanvas.value?.getPointerPosition())
   }
+}
+
+function blobToDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.addEventListener('load', () => resolve(String(reader.result)))
+    reader.addEventListener('error', () => reject(reader.error))
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function prepareClipboardImage(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const maxDimension = 1200
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/webp', 0.84),
+  )
+  return blobToDataUrl(blob ?? file)
+}
+
+async function handlePaste(event: ClipboardEvent) {
+  if (isEditingText(event)) return
+  const imageFile = [...(event.clipboardData?.items ?? [])]
+    .find((item) => item.type.startsWith('image/'))
+    ?.getAsFile()
+  event.preventDefault()
+  if (!imageFile) {
+    boardsStore.pasteNotes(boardId.value, boardCanvas.value?.getPointerPosition())
+    return
+  }
+
+  const pointer = boardCanvas.value?.getPointerPosition() ?? { x: 325, y: 285 }
+  const imageDataUrl = await prepareClipboardImage(imageFile)
+  boardsStore.addImageNote(boardId.value, imageDataUrl, {
+    x: pointer.x - 105,
+    y: pointer.y - 105,
+  })
 }
 
 function handlePointerDown(event: PointerEvent) {
@@ -207,10 +250,12 @@ function openStackDrawer(stackId: string) {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyboard)
+  window.addEventListener('paste', handlePaste)
   window.addEventListener('pointerdown', handlePointerDown)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeyboard)
+  window.removeEventListener('paste', handlePaste)
   window.removeEventListener('pointerdown', handlePointerDown)
   boardsStore.selectNotes([])
 })

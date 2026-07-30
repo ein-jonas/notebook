@@ -85,6 +85,7 @@ export const localBoardRepository: BoardRepository = {
               ],
         notes: board.notes.map((note, index) => ({
           ...note,
+          imageDataUrl: typeof note.imageDataUrl === 'string' ? note.imageDataUrl : undefined,
           priority: note.priority || 'medium',
           status: note.status || 'open',
           parentId: typeof note.parentId === 'string' ? note.parentId : null,

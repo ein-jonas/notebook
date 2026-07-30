@@ -9,6 +9,7 @@ function cloneNote(note: PostIt): PostIt {
     id: note.id,
     title: note.title,
     details: note.details,
+    imageDataUrl: note.imageDataUrl,
     color: note.color,
     priority: note.priority,
     status: note.status,
@@ -94,6 +95,34 @@ export const useBoardsStore = defineStore('boards', () => {
     selectedNoteIds.value = [note.id]
     editingNoteId.value = note.id
     selectTitleOnEdit.value = true
+  }
+
+  function addImageNote(boardId: string, imageDataUrl: string, position = { x: 220, y: 180 }) {
+    const board = getBoard.value(boardId)
+    if (!board || !imageDataUrl) return
+    const now = new Date().toISOString()
+    const note: PostIt = {
+      id: crypto.randomUUID(),
+      title: 'Screenshot',
+      details: '',
+      imageDataUrl,
+      color: lastSelectedColor.value,
+      priority: 'medium',
+      status: 'open',
+      dueDate: '',
+      parentId: null,
+      order: board.notes.length,
+      containerId: null,
+      containerOrder: 0,
+      position,
+      createdAt: now,
+      updatedAt: now,
+    }
+    board.notes.push(note)
+    board.updatedAt = now
+    selectedNoteIds.value = [note.id]
+    stopTitleEditing()
+    return note
   }
 
   function addQuickNote(boardId: string, title: string) {
@@ -360,6 +389,7 @@ export const useBoardsStore = defineStore('boards', () => {
     createBoard,
     renameBoard,
     addNote,
+    addImageNote,
     addQuickNote,
     placeNoteOnBoard,
     createStack,

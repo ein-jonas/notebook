@@ -18,6 +18,7 @@ export interface PostIt {
   id: string
   title: string
   details: string
+  imageDataUrl?: string
   color: NoteColor
   priority: NotePriority
   status: NoteStatus

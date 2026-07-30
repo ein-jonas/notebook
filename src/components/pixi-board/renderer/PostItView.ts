@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, Text, TextStyle } from 'pixi.js'
+import { Assets, Container, Graphics, Rectangle, Sprite, Text, TextStyle } from 'pixi.js'
 
 import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { NoteColor, NoteStatus, PostIt } from '@/types/board'
@@ -35,6 +35,7 @@ export class PostItView extends Container {
   readonly noteId: string
   private readonly background = new Graphics()
   private readonly selection = new Graphics()
+  private readonly image = new Sprite()
   private readonly title = new Text({
     text: '',
     style: new TextStyle({
@@ -66,6 +67,8 @@ export class PostItView extends Container {
       fontWeight: '800',
     }),
   })
+  private imageSource: string | undefined
+  private editing = false
 
   constructor(note: PostIt) {
     super()
@@ -76,13 +79,21 @@ export class PostItView extends Container {
     this.status.position.set(22, 181)
     this.priority.anchor.set(0.5)
     this.priority.position.set(187, 22)
-    this.addChild(this.background, this.title, this.status, this.priority, this.selection)
+    this.addChild(
+      this.background,
+      this.image,
+      this.title,
+      this.status,
+      this.priority,
+      this.selection,
+    )
     this.update(note)
   }
 
   update(note: PostIt) {
     this.position.set(note.position.x, note.position.y)
     this.title.text = note.title
+    this.updateImage(note.imageDataUrl)
     this.status.text =
       note.status === 'done' ? 'ERLEDIGT' : note.status === 'in-progress' ? 'LÄUFT' : ''
     this.priority.text = note.priority === 'high' ? '!' : note.priority === 'low' ? '↓' : ''
@@ -105,10 +116,35 @@ export class PostItView extends Container {
   }
 
   setEditing(editing: boolean) {
-    this.title.visible = !editing
+    this.editing = editing
+    this.title.visible = !editing && !this.imageSource
   }
 
   containsPoint(x: number, y: number) {
     return x >= this.x && x <= this.x + POST_IT_SIZE && y >= this.y && y <= this.y + POST_IT_SIZE
+  }
+
+  private updateImage(source: string | undefined) {
+    if (source === this.imageSource) return
+    this.imageSource = source
+    this.image.visible = false
+    this.title.visible = !this.editing && !source
+    if (!source) return
+
+    const requestedSource = source
+    void Assets.load(source).then((texture) => {
+      if (this.destroyed || this.imageSource !== requestedSource) return
+      this.image.texture = texture
+      const maxWidth = POST_IT_SIZE - 24
+      const maxHeight = POST_IT_SIZE - 48
+      const scale = Math.min(maxWidth / texture.width, maxHeight / texture.height)
+      this.image.width = texture.width * scale
+      this.image.height = texture.height * scale
+      this.image.position.set(
+        (POST_IT_SIZE - this.image.width) / 2,
+        12 + (maxHeight - this.image.height) / 2,
+      )
+      this.image.visible = true
+    })
   }
 }
