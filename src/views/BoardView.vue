@@ -98,6 +98,12 @@ function createHierarchyFromSelection() {
   })
 }
 
+function updateHierarchy(patches: Array<{ id: string; parentId: string | null; order: number }>) {
+  patches.forEach(({ id, parentId, order }) => {
+    boardsStore.updateNote(boardId.value, id, { parentId, order })
+  })
+}
+
 function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) {
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
 }
@@ -174,6 +180,7 @@ onBeforeUnmount(() => {
         @add="boardsStore.addNote(boardId, $event)"
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
         @edit-change="handleRendererEdit"
+        @hierarchy-change="updateHierarchy"
         @toggle-grid="gridVisible = !gridVisible"
       />
       <Transition name="toolbar">

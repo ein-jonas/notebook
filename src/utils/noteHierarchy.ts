@@ -7,6 +7,11 @@ export interface HierarchyPatch {
   order: number
 }
 
+export interface HierarchyRow {
+  note: PostIt
+  depth: number
+}
+
 function byPosition(first: PostIt, second: PostIt) {
   return first.position.y - second.position.y || first.position.x - second.position.x
 }
@@ -48,7 +53,7 @@ export function inferHierarchyFromPositions(notes: PostIt[]): HierarchyPatch[] {
   })
 }
 
-export function formatHierarchyTree(notes: PostIt[]) {
+export function buildHierarchyRows(notes: PostIt[]) {
   const notesById = new Map(notes.map((note) => [note.id, note]))
   const childrenByParent = new Map<string | null, PostIt[]>()
 
@@ -62,15 +67,57 @@ export function formatHierarchyTree(notes: PostIt[]) {
     children.sort((first, second) => first.order - second.order || byPosition(first, second)),
   )
 
-  const lines: string[] = []
+  const rows: HierarchyRow[] = []
   const visited = new Set<string>()
   const append = (note: PostIt, depth: number) => {
     if (visited.has(note.id)) return
     visited.add(note.id)
-    lines.push(`${'  '.repeat(depth)}${note.title || 'Ohne Titel'}`)
+    rows.push({ note, depth })
     childrenByParent.get(note.id)?.forEach((child) => append(child, depth + 1))
   }
   childrenByParent.get(null)?.forEach((root) => append(root, 0))
   notes.filter((note) => !visited.has(note.id)).forEach((note) => append(note, 0))
-  return lines.join('\n')
+  return rows
+}
+
+export function moveHierarchyNode(
+  notes: PostIt[],
+  draggedId: string,
+  targetId: string,
+  placement: 'before' | 'after' | 'child',
+) {
+  const notesById = new Map(notes.map((note) => [note.id, note]))
+  const dragged = notesById.get(draggedId)
+  const target = notesById.get(targetId)
+  if (!dragged || !target || dragged.id === target.id) return []
+
+  let ancestorId = target.parentId
+  while (ancestorId) {
+    if (ancestorId === dragged.id) return []
+    ancestorId = notesById.get(ancestorId)?.parentId ?? null
+  }
+
+  const oldParentId = dragged.parentId
+  const newParentId = placement === 'child' ? target.id : target.parentId
+  const siblingIds = (parentId: string | null) =>
+    notes
+      .filter((note) => note.parentId === parentId && note.id !== dragged.id)
+      .sort((first, second) => first.order - second.order)
+      .map((note) => note.id)
+  const newSiblings = siblingIds(newParentId)
+  const targetIndex = newSiblings.indexOf(target.id)
+  const insertAt =
+    placement === 'child'
+      ? newSiblings.length
+      : Math.max(0, targetIndex + (placement === 'after' ? 1 : 0))
+  newSiblings.splice(insertAt, 0, dragged.id)
+
+  const patches = new Map<string, HierarchyPatch>()
+  newSiblings.forEach((id, order) => patches.set(id, { id, parentId: newParentId, order }))
+  if (oldParentId !== newParentId) {
+    siblingIds(oldParentId).forEach((id, order) =>
+      patches.set(id, { id, parentId: oldParentId, order }),
+    )
+  }
+  return [...patches.values()]
 }
