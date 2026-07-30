@@ -189,6 +189,10 @@ export class BoardRenderer {
     } else if (this.selection) {
       this.selection.end = point
       this.stage.selection.drawSelection(this.selection.start, point)
+      const hoveredIds = this.stage.selectInRect(this.selection.start, point)
+      this.stage.setSelected(
+        this.selection.additive ? [...new Set([...this.selectedIds, ...hoveredIds])] : hoveredIds,
+      )
     }
   }
 
