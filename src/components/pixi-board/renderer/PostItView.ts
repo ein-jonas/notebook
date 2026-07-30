@@ -85,13 +85,7 @@ export class PostItView extends Container {
     this.position.set(note.position.x, note.position.y)
     this.title.text = note.title
     this.status.text =
-      note.status === 'done'
-        ? 'ERLEDIGT'
-        : note.status === 'in-progress'
-          ? 'LÄUFT'
-          : note.status === 'open'
-            ? 'OFFEN'
-            : ''
+      note.status === 'done' ? 'ERLEDIGT' : note.status === 'in-progress' ? 'LÄUFT' : ''
     this.priority.text = note.priority === 'high' ? '!' : note.priority === 'low' ? '↓' : ''
     this.background
       .clear()

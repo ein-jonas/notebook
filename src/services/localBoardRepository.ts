@@ -16,8 +16,8 @@ const sampleBoards = (): Board[] => {
           title: 'Willkommen auf deinem Board',
           details: '<p>Klicke auf dieses Post-it, um Details zu ergänzen.</p>',
           color: '#ffd978',
-          priority: '',
-          status: '',
+          priority: 'medium',
+          status: 'open',
           dueDate: '',
           position: { x: 180, y: 140 },
           createdAt: now,
@@ -28,8 +28,8 @@ const sampleBoards = (): Board[] => {
           title: 'Post-its frei verschieben',
           details: '<p>Ziehe Karten an die passende Stelle.</p>',
           color: '#b8e0d2',
-          priority: '',
-          status: '',
+          priority: 'medium',
+          status: 'open',
           dueDate: '',
           position: { x: 470, y: 290 },
           createdAt: now,
@@ -46,7 +46,15 @@ export const localBoardRepository: BoardRepository = {
     if (!value) return sampleBoards()
 
     try {
-      return JSON.parse(value) as Board[]
+      const boards = JSON.parse(value) as Board[]
+      return boards.map((board) => ({
+        ...board,
+        notes: board.notes.map((note) => ({
+          ...note,
+          priority: note.priority || 'medium',
+          status: note.status || 'open',
+        })),
+      }))
     } catch {
       return sampleBoards()
     }

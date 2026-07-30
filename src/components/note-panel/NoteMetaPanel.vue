@@ -143,7 +143,6 @@ onBeforeUnmount(() => editor.value?.destroy())
               })
             "
           >
-            <option value="">Nicht gesetzt</option>
             <option value="low">Niedrig</option>
             <option value="medium">Mittel</option>
             <option value="high">Hoch</option>
@@ -159,7 +158,6 @@ onBeforeUnmount(() => editor.value?.destroy())
               })
             "
           >
-            <option value="">Nicht gesetzt</option>
             <option value="open">Offen</option>
             <option value="in-progress">In Arbeit</option>
             <option value="done">Erledigt</option>
