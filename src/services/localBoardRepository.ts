@@ -11,6 +11,7 @@ const sampleBoards = (): Board[] => {
       name: 'Produktideen',
       createdAt: now,
       updatedAt: now,
+      images: [],
       containers: [
         {
           id: inboxId,
@@ -66,34 +67,55 @@ export const localBoardRepository: BoardRepository = {
 
     try {
       const boards = JSON.parse(value) as Board[]
-      return boards.map((board) => ({
-        ...board,
-        containers:
-          Array.isArray(board.containers) &&
-          board.containers.some((container) => container.type === 'inbox')
-            ? board.containers
-            : [
-                ...(Array.isArray(board.containers) ? board.containers : []),
-                {
-                  id: crypto.randomUUID(),
-                  type: 'inbox' as const,
-                  title: 'Inbox',
-                  position: null,
-                  createdAt: board.createdAt,
-                  updatedAt: board.updatedAt,
-                },
-              ],
-        notes: board.notes.map((note, index) => ({
-          ...note,
-          imageDataUrl: typeof note.imageDataUrl === 'string' ? note.imageDataUrl : undefined,
-          priority: note.priority || 'medium',
-          status: note.status || 'open',
-          parentId: typeof note.parentId === 'string' ? note.parentId : null,
-          order: Number.isFinite(note.order) ? note.order : index,
-          containerId: typeof note.containerId === 'string' ? note.containerId : null,
-          containerOrder: Number.isFinite(note.containerOrder) ? note.containerOrder : 0,
-        })),
-      }))
+      const migratedBoards = boards.map((board) => {
+        const legacyImageNotes = board.notes.filter(
+          (note) =>
+            typeof (note as typeof note & { imageDataUrl?: unknown }).imageDataUrl === 'string',
+        )
+        return {
+          ...board,
+          images: [
+            ...(Array.isArray(board.images) ? board.images : []),
+            ...legacyImageNotes.map((note) => ({
+              id: note.id,
+              imageDataUrl: (note as typeof note & { imageDataUrl: string }).imageDataUrl,
+              position: note.position,
+              width: 420,
+              height: 236,
+              createdAt: note.createdAt,
+              updatedAt: note.updatedAt,
+            })),
+          ],
+          containers:
+            Array.isArray(board.containers) &&
+            board.containers.some((container) => container.type === 'inbox')
+              ? board.containers
+              : [
+                  ...(Array.isArray(board.containers) ? board.containers : []),
+                  {
+                    id: crypto.randomUUID(),
+                    type: 'inbox' as const,
+                    title: 'Inbox',
+                    position: null,
+                    createdAt: board.createdAt,
+                    updatedAt: board.updatedAt,
+                  },
+                ],
+          notes: board.notes
+            .filter((note) => !legacyImageNotes.includes(note))
+            .map((note, index) => ({
+              ...note,
+              priority: note.priority || 'medium',
+              status: note.status || 'open',
+              parentId: typeof note.parentId === 'string' ? note.parentId : null,
+              order: Number.isFinite(note.order) ? note.order : index,
+              containerId: typeof note.containerId === 'string' ? note.containerId : null,
+              containerOrder: Number.isFinite(note.containerOrder) ? note.containerOrder : 0,
+            })),
+        }
+      })
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migratedBoards))
+      return migratedBoards
     } catch {
       return sampleBoards()
     }

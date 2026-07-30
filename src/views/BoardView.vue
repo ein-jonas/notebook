@@ -93,6 +93,9 @@ function handleKeyboard(event: KeyboardEvent) {
   if ((event.key === 'Delete' || event.key === 'Backspace') && selectedNotes.value.length > 0) {
     event.preventDefault()
     boardsStore.deleteNotes(boardId.value)
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && boardsStore.selectedImageId) {
+    event.preventDefault()
+    boardsStore.deleteImage(boardId.value, boardsStore.selectedImageId)
   } else if (modifier && event.key.toLowerCase() === 'c') {
     event.preventDefault()
     boardsStore.copyNotes(boardId.value)
@@ -113,17 +116,23 @@ function blobToDataUrl(blob: Blob) {
 
 async function prepareClipboardImage(file: File) {
   const bitmap = await createImageBitmap(file)
+  const sourceSize = { width: bitmap.width, height: bitmap.height }
   const maxDimension = 1200
-  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, maxDimension / Math.max(sourceSize.width, sourceSize.height))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.width = Math.max(1, Math.round(sourceSize.width * scale))
+  canvas.height = Math.max(1, Math.round(sourceSize.height * scale))
   canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/webp', 0.84),
   )
-  return blobToDataUrl(blob ?? file)
+  const displayScale = Math.min(1, 480 / Math.max(sourceSize.width, sourceSize.height))
+  return {
+    imageDataUrl: await blobToDataUrl(blob ?? file),
+    width: Math.max(1, Math.round(sourceSize.width * displayScale)),
+    height: Math.max(1, Math.round(sourceSize.height * displayScale)),
+  }
 }
 
 async function handlePaste(event: ClipboardEvent) {
@@ -138,11 +147,16 @@ async function handlePaste(event: ClipboardEvent) {
   }
 
   const pointer = boardCanvas.value?.getPointerPosition() ?? { x: 325, y: 285 }
-  const imageDataUrl = await prepareClipboardImage(imageFile)
-  boardsStore.addImageNote(boardId.value, imageDataUrl, {
-    x: pointer.x - 105,
-    y: pointer.y - 105,
-  })
+  const image = await prepareClipboardImage(imageFile)
+  boardsStore.addImage(
+    boardId.value,
+    image.imageDataUrl,
+    {
+      x: pointer.x - image.width / 2,
+      y: pointer.y - image.height / 2,
+    },
+    { width: image.width, height: image.height },
+  )
 }
 
 function handlePointerDown(event: PointerEvent) {
@@ -300,8 +314,10 @@ onBeforeUnmount(() => {
       <PixiBoardCanvas
         ref="boardCanvas"
         :notes="boardNotes"
+        :images="board.images"
         :stacks="stacks"
         :selected-ids="boardsStore.selectedNoteIds"
+        :selected-image-id="boardsStore.selectedImageId"
         :editing-id="boardsStore.editingNoteId"
         :select-title-on-edit="boardsStore.selectTitleOnEdit"
         :grid-visible="gridVisible"
@@ -312,6 +328,15 @@ onBeforeUnmount(() => {
             stagedEditingNoteId = null
             boardsStore.selectNotes(noteIds)
           }
+        "
+        @image-select="boardsStore.selectImage"
+        @image-move="(imageId, position) => boardsStore.updateImage(boardId, imageId, { position })"
+        @image-resize="
+          (imageId, size) =>
+            boardsStore.updateImage(boardId, imageId, {
+              width: size.width,
+              height: size.height,
+            })
         "
         @move="handleRendererMove"
         @duplicate="handleRendererDuplicate"

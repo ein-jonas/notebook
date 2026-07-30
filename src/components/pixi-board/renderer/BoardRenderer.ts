@@ -1,7 +1,7 @@
 import { Application } from 'pixi.js'
 
 import { POST_IT_SIZE } from '@/constants/boardLayout'
-import type { PostIt } from '@/types/board'
+import type { BoardImage, PostIt } from '@/types/board'
 
 import { BoardStage } from './BoardStage'
 import { InputController } from './InputController'
@@ -33,6 +33,18 @@ interface StackDragState {
   moved: boolean
 }
 
+interface ImageDragState {
+  id: string
+  mode: 'move' | 'resize'
+  start: Point
+  origin: Point
+  originalWidth: number
+  originalHeight: number
+  previewPosition: Point
+  previewSize: { width: number; height: number }
+  moved: boolean
+}
+
 export class BoardRenderer {
   private readonly app = new Application()
   private readonly stage = new BoardStage()
@@ -41,10 +53,12 @@ export class BoardRenderer {
   private input: InputController | null = null
   private editor: TextEditorOverlay | null = null
   private notes: PostIt[] = []
+  private images: BoardImage[] = []
   private stacks: StackRenderData[] = []
   private selectedIds: string[] = []
   private drag: DragState | null = null
   private stackDrag: StackDragState | null = null
+  private imageDrag: ImageDragState | null = null
   private selection: SelectionState | null = null
   private initialViewFitted = false
   private pointerPosition: Point = { x: 220, y: 180 }
@@ -95,14 +109,19 @@ export class BoardRenderer {
 
   setState(state: RendererState) {
     this.notes = state.notes
+    this.images = state.images
     this.stacks = state.stacks
     this.selectedIds = [...state.selectedIds]
     this.stage.setNotes(state.notes, state.selectedIds)
+    this.stage.setImages(state.images, state.selectedImageId)
     this.stage.setStacks(state.stacks)
     this.stage.setEditing(state.editingId)
     this.stage.grid.setVisible(state.gridVisible)
     this.setEditingId(state.editingId, state.selectTitleOnEdit)
-    if (!this.initialViewFitted && (state.notes.length > 0 || state.stacks.length > 0)) {
+    if (
+      !this.initialViewFitted &&
+      (state.notes.length > 0 || state.images.length > 0 || state.stacks.length > 0)
+    ) {
       this.initialViewFitted = true
       this.resetView()
     }
@@ -122,8 +141,21 @@ export class BoardRenderer {
 
   resetView() {
     const items = [
-      ...this.notes.map((note) => note.position),
-      ...this.stacks.map((stack) => stack.position),
+      ...this.notes.map((note) => ({
+        ...note.position,
+        width: POST_IT_SIZE,
+        height: POST_IT_SIZE,
+      })),
+      ...this.stacks.map((stack) => ({
+        ...stack.position,
+        width: POST_IT_SIZE,
+        height: POST_IT_SIZE,
+      })),
+      ...this.images.map((image) => ({
+        ...image.position,
+        width: image.width,
+        height: image.height,
+      })),
     ]
     if (items.length === 0) {
       this.stage.setViewport({ x: 0, y: 0, scale: 1 })
@@ -133,8 +165,8 @@ export class BoardRenderer {
     const padding = 64
     const left = Math.min(...items.map((position) => position.x))
     const top = Math.min(...items.map((position) => position.y))
-    const right = Math.max(...items.map((position) => position.x + POST_IT_SIZE))
-    const bottom = Math.max(...items.map((position) => position.y + POST_IT_SIZE))
+    const right = Math.max(...items.map((item) => item.x + item.width))
+    const bottom = Math.max(...items.map((item) => item.y + item.height))
     const contentWidth = right - left
     const contentHeight = bottom - top
     const availableWidth = Math.max(1, this.host.clientWidth - padding * 2)
@@ -165,6 +197,26 @@ export class BoardRenderer {
     modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
   ) {
     const point = this.stage.screenToWorld(screenPoint)
+    const resizeHit = this.stage.findImageResizeHandleAt(point)
+    const imageHit = resizeHit ?? this.stage.findImageAt(point)
+    if (imageHit) {
+      const image = this.images.find((item) => item.id === imageHit.imageId)
+      if (!image) return
+      this.setSelection([])
+      this.events.imageSelect(image.id)
+      this.imageDrag = {
+        id: image.id,
+        mode: resizeHit ? 'resize' : 'move',
+        start: point,
+        origin: { ...image.position },
+        originalWidth: image.width,
+        originalHeight: image.height,
+        previewPosition: { ...image.position },
+        previewSize: { width: image.width, height: image.height },
+        moved: false,
+      }
+      return
+    }
     const hit = this.stage.findNoteAt(point)
     if (hit) {
       const ids = this.selectedIds.includes(hit.noteId)
@@ -201,6 +253,7 @@ export class BoardRenderer {
     }
 
     if (this.editor?.activeId) this.events.editChange(null)
+    this.events.imageSelect(null)
     const baseIds = [...this.selectedIds]
     const mode = modifiers.subtractive
       ? 'subtract'
@@ -217,7 +270,26 @@ export class BoardRenderer {
     modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
   ) {
     const point = this.stage.screenToWorld(screenPoint)
-    if (this.drag) {
+    if (this.imageDrag) {
+      const delta = {
+        x: point.x - this.imageDrag.start.x,
+        y: point.y - this.imageDrag.start.y,
+      }
+      if (Math.abs(delta.x) + Math.abs(delta.y) > 2) this.imageDrag.moved = true
+      if (this.imageDrag.mode === 'move') {
+        this.imageDrag.previewPosition = {
+          x: this.imageDrag.origin.x + delta.x,
+          y: this.imageDrag.origin.y + delta.y,
+        }
+        this.stage.moveImage(this.imageDrag.id, this.imageDrag.previewPosition)
+      } else {
+        const aspectRatio = this.imageDrag.originalWidth / this.imageDrag.originalHeight
+        const width = Math.max(80, this.imageDrag.originalWidth + delta.x)
+        const height = width / aspectRatio
+        this.imageDrag.previewSize = { width, height }
+        this.stage.resizeImage(this.imageDrag.id, width, height)
+      }
+    } else if (this.drag) {
       if (this.drag.duplicate !== modifiers.duplicate) {
         this.drag.duplicate = modifiers.duplicate
         if (this.drag.duplicate) {
@@ -283,6 +355,18 @@ export class BoardRenderer {
     screenPoint: Point,
     modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
   ) {
+    if (this.imageDrag) {
+      this.handlePrimaryMove(screenPoint, modifiers)
+      if (this.imageDrag.moved) {
+        if (this.imageDrag.mode === 'move') {
+          this.events.imageMove(this.imageDrag.id, this.imageDrag.previewPosition)
+        } else {
+          this.events.imageResize(this.imageDrag.id, this.imageDrag.previewSize)
+        }
+      }
+      this.imageDrag = null
+      return
+    }
     if (this.drag) {
       this.handlePrimaryMove(screenPoint, modifiers)
       if (this.drag.moved && this.drag.preview.length > 0) {
@@ -340,6 +424,7 @@ export class BoardRenderer {
 
   private handleDoubleClick(screenPoint: Point) {
     const point = this.stage.screenToWorld(screenPoint)
+    if (this.stage.findImageAt(point)) return
     const stack = this.stage.findStackAt(point)
     if (stack) {
       this.events.stackOpen(stack.stackId)

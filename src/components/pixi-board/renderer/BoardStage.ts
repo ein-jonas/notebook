@@ -1,8 +1,9 @@
 import { Container } from 'pixi.js'
 
 import { POST_IT_SIZE } from '@/constants/boardLayout'
-import type { PostIt } from '@/types/board'
+import type { BoardImage, PostIt } from '@/types/board'
 
+import { BoardImageView } from './BoardImageView'
 import { GridLayer } from './GridLayer'
 import { HelperLines } from './HelperLines'
 import { PostItView } from './PostItView'
@@ -17,11 +18,14 @@ export class BoardStage {
   readonly helperLines = new HelperLines()
   readonly selection = new SelectionLayer()
   private readonly noteLayer = new Container()
+  private readonly imageLayer = new Container()
   private readonly stackLayer = new Container()
   private readonly duplicatePreviewLayer = new Container()
   private readonly noteViews = new Map<string, PostItView>()
+  private readonly imageViews = new Map<string, BoardImageView>()
   private readonly stackViews = new Map<string, StackView>()
   private readonly duplicatePreviews = new Map<string, PostItView>()
+  private selectedImageId: string | null = null
   private viewport: Viewport = { x: 0, y: 0, scale: 1 }
 
   constructor() {
@@ -29,11 +33,34 @@ export class BoardStage {
       this.grid,
       this.stackLayer,
       this.noteLayer,
+      this.imageLayer,
       this.duplicatePreviewLayer,
       this.helperLines,
       this.selection,
     )
     this.root.addChild(this.world)
+  }
+
+  setImages(images: BoardImage[], selectedImageId: string | null) {
+    this.selectedImageId = selectedImageId
+    const incomingIds = new Set(images.map((image) => image.id))
+    this.imageViews.forEach((view, id) => {
+      if (!incomingIds.has(id)) {
+        this.imageLayer.removeChild(view)
+        view.destroy({ children: true })
+        this.imageViews.delete(id)
+      }
+    })
+    images.forEach((image) => {
+      let view = this.imageViews.get(image.id)
+      if (!view) {
+        view = new BoardImageView(image)
+        this.imageViews.set(image.id, view)
+        this.imageLayer.addChild(view)
+      }
+      view.update(image)
+      view.setSelected(image.id === selectedImageId)
+    })
   }
 
   setStacks(stacks: StackRenderData[]) {
@@ -116,6 +143,16 @@ export class BoardStage {
     return ordered.find((view) => view.containsPoint(point.x, point.y)) ?? null
   }
 
+  findImageAt(point: Point) {
+    const ordered = [...this.imageViews.values()].reverse()
+    return ordered.find((view) => view.containsPoint(point)) ?? null
+  }
+
+  findImageResizeHandleAt(point: Point) {
+    const view = this.selectedImageId ? this.imageViews.get(this.selectedImageId) : null
+    return view?.containsResizeHandle(point) ? view : null
+  }
+
   findStackAt(point: Point) {
     const ordered = [...this.stackViews.values()].reverse()
     return ordered.find((view) => view.containsPoint(point)) ?? null
@@ -141,6 +178,14 @@ export class BoardStage {
     positions.forEach(({ id, position }) => {
       this.noteViews.get(id)?.position.set(position.x, position.y)
     })
+  }
+
+  moveImage(imageId: string, position: Point) {
+    this.imageViews.get(imageId)?.position.set(position.x, position.y)
+  }
+
+  resizeImage(imageId: string, width: number, height: number) {
+    this.imageViews.get(imageId)?.setPreviewSize(width, height)
   }
 
   moveStack(stackId: string, position: Point) {
@@ -201,6 +246,7 @@ export class BoardStage {
     this.hideDuplicatePreview()
     this.root.destroy({ children: true })
     this.noteViews.clear()
+    this.imageViews.clear()
     this.stackViews.clear()
   }
 }

@@ -4,12 +4,14 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
 import type { NoteMove, Point, StackRenderData } from '@/components/pixi-board/renderer/types'
-import type { PostIt } from '@/types/board'
+import type { BoardImage, PostIt } from '@/types/board'
 
 const props = defineProps<{
   notes: PostIt[]
+  images: BoardImage[]
   stacks: StackRenderData[]
   selectedIds: string[]
+  selectedImageId: string | null
   editingId: string | null
   selectTitleOnEdit: boolean
   gridVisible: boolean
@@ -27,6 +29,9 @@ const emit = defineEmits<{
   stackAdd: [noteId: string, stackId: string]
   stackMove: [stackId: string, position: Point]
   stackOpen: [stackId: string]
+  imageSelect: [imageId: string | null]
+  imageMove: [imageId: string, position: Point]
+  imageResize: [imageId: string, size: { width: number; height: number }]
   toggleGrid: []
 }>()
 
@@ -37,8 +42,10 @@ let destroyed = false
 function syncState() {
   renderer?.setState({
     notes: props.notes,
+    images: props.images,
     stacks: props.stacks,
     selectedIds: props.selectedIds,
+    selectedImageId: props.selectedImageId,
     editingId: props.editingId,
     selectTitleOnEdit: props.selectTitleOnEdit,
     gridVisible: props.gridVisible,
@@ -60,8 +67,10 @@ watch(
   () =>
     [
       props.notes,
+      props.images,
       props.stacks,
       props.selectedIds,
+      props.selectedImageId,
       props.editingId,
       props.selectTitleOnEdit,
       props.gridVisible,
@@ -80,6 +89,9 @@ onMounted(async () => {
     stackAdd: (noteId, stackId) => emit('stackAdd', noteId, stackId),
     stackMove: (stackId, position) => emit('stackMove', stackId, position),
     stackOpen: (stackId) => emit('stackOpen', stackId),
+    imageSelect: (imageId) => emit('imageSelect', imageId),
+    imageMove: (imageId, position) => emit('imageMove', imageId, position),
+    imageResize: (imageId, size) => emit('imageResize', imageId, size),
     noteAdd: (position) => emit('add', position),
     titleChange: (noteId, title) => emit('updateTitle', noteId, title),
     editChange: (noteId) => emit('editChange', noteId),
@@ -110,7 +122,10 @@ defineExpose({
 
 <template>
   <div ref="host" class="pixi-board" @dragover.prevent @drop.prevent="handleDrop">
-    <p v-if="notes.length === 0 && stacks.length === 0" class="pixi-board__empty">
+    <p
+      v-if="notes.length === 0 && images.length === 0 && stacks.length === 0"
+      class="pixi-board__empty"
+    >
       Doppelklick auf die Fläche – und die erste Idee ist da.
     </p>
     <div class="pixi-board__zoom">

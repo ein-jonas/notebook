@@ -18,7 +18,6 @@ export interface PostIt {
   id: string
   title: string
   details: string
-  imageDataUrl?: string
   color: NoteColor
   priority: NotePriority
   status: NoteStatus
@@ -32,10 +31,21 @@ export interface PostIt {
   updatedAt: string
 }
 
+export interface BoardImage {
+  id: string
+  imageDataUrl: string
+  position: { x: number; y: number }
+  width: number
+  height: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Board {
   id: string
   name: string
   notes: PostIt[]
+  images: BoardImage[]
   containers: CardContainer[]
   createdAt: string
   updatedAt: string

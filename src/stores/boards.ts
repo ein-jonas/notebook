@@ -2,14 +2,19 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { localBoardRepository } from '@/services/localBoardRepository'
-import { NOTE_COLORS, type Board, type NoteColor, type PostIt } from '@/types/board'
+import {
+  NOTE_COLORS,
+  type Board,
+  type BoardImage,
+  type NoteColor,
+  type PostIt,
+} from '@/types/board'
 
 function cloneNote(note: PostIt): PostIt {
   return {
     id: note.id,
     title: note.title,
     details: note.details,
-    imageDataUrl: note.imageDataUrl,
     color: note.color,
     priority: note.priority,
     status: note.status,
@@ -27,6 +32,7 @@ function cloneNote(note: PostIt): PostIt {
 export const useBoardsStore = defineStore('boards', () => {
   const boards = ref<Board[]>(localBoardRepository.load())
   const selectedNoteIds = ref<string[]>([])
+  const selectedImageId = ref<string | null>(null)
   const editingNoteId = ref<string | null>(null)
   const selectTitleOnEdit = ref(false)
   const lastSelectedColor = ref<NoteColor>(NOTE_COLORS[0])
@@ -46,6 +52,7 @@ export const useBoardsStore = defineStore('boards', () => {
       id: crypto.randomUUID(),
       name,
       notes: [],
+      images: [],
       containers: [
         {
           id: crypto.randomUUID(),
@@ -97,32 +104,58 @@ export const useBoardsStore = defineStore('boards', () => {
     selectTitleOnEdit.value = true
   }
 
-  function addImageNote(boardId: string, imageDataUrl: string, position = { x: 220, y: 180 }) {
+  function addImage(
+    boardId: string,
+    imageDataUrl: string,
+    position: { x: number; y: number },
+    size: { width: number; height: number },
+  ) {
     const board = getBoard.value(boardId)
     if (!board || !imageDataUrl) return
     const now = new Date().toISOString()
-    const note: PostIt = {
+    const image: BoardImage = {
       id: crypto.randomUUID(),
-      title: 'Screenshot',
-      details: '',
       imageDataUrl,
-      color: lastSelectedColor.value,
-      priority: 'medium',
-      status: 'open',
-      dueDate: '',
-      parentId: null,
-      order: board.notes.length,
-      containerId: null,
-      containerOrder: 0,
       position,
+      width: size.width,
+      height: size.height,
       createdAt: now,
       updatedAt: now,
     }
-    board.notes.push(note)
+    board.images.push(image)
     board.updatedAt = now
-    selectedNoteIds.value = [note.id]
+    selectedNoteIds.value = []
+    selectedImageId.value = image.id
     stopTitleEditing()
-    return note
+    return image
+  }
+
+  function updateImage(
+    boardId: string,
+    imageId: string,
+    patch: Partial<Pick<BoardImage, 'position' | 'width' | 'height'>>,
+  ) {
+    const board = getBoard.value(boardId)
+    const image = board?.images.find((item) => item.id === imageId)
+    if (!board || !image) return
+    Object.assign(image, patch, { updatedAt: new Date().toISOString() })
+    board.updatedAt = image.updatedAt
+  }
+
+  function deleteImage(boardId: string, imageId: string) {
+    const board = getBoard.value(boardId)
+    if (!board) return
+    board.images = board.images.filter((image) => image.id !== imageId)
+    board.updatedAt = new Date().toISOString()
+    if (selectedImageId.value === imageId) selectedImageId.value = null
+  }
+
+  function selectImage(imageId: string | null) {
+    selectedImageId.value = imageId
+    if (imageId) {
+      selectedNoteIds.value = []
+      stopTitleEditing()
+    }
   }
 
   function addQuickNote(boardId: string, title: string) {
@@ -275,6 +308,7 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function selectNotes(noteIds: string[]) {
+    if (noteIds.length > 0) selectedImageId.value = null
     const nextIds = [...new Set(noteIds)]
     const unchanged =
       nextIds.length === selectedNoteIds.value.length &&
@@ -382,6 +416,7 @@ export const useBoardsStore = defineStore('boards', () => {
   return {
     boards,
     selectedNoteIds,
+    selectedImageId,
     editingNoteId,
     selectTitleOnEdit,
     getBoard,
@@ -389,7 +424,10 @@ export const useBoardsStore = defineStore('boards', () => {
     createBoard,
     renameBoard,
     addNote,
-    addImageNote,
+    addImage,
+    updateImage,
+    deleteImage,
+    selectImage,
     addQuickNote,
     placeNoteOnBoard,
     createStack,

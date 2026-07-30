@@ -1,4 +1,4 @@
-import type { PostIt } from '@/types/board'
+import type { BoardImage, PostIt } from '@/types/board'
 
 export interface Point {
   x: number
@@ -31,6 +31,9 @@ export interface RendererEvents {
   stackAdd(noteId: string, stackId: string): void
   stackMove(stackId: string, position: Point): void
   stackOpen(stackId: string): void
+  imageSelect(imageId: string | null): void
+  imageMove(imageId: string, position: Point): void
+  imageResize(imageId: string, size: { width: number; height: number }): void
   noteAdd(position: Point): void
   titleChange(noteId: string, title: string): void
   editChange(noteId: string | null): void
@@ -38,6 +41,8 @@ export interface RendererEvents {
 
 export interface RendererState {
   notes: PostIt[]
+  images: BoardImage[]
+  selectedImageId: string | null
   stacks: StackRenderData[]
   selectedIds: string[]
   editingId: string | null
