@@ -1,8 +1,36 @@
 import { Container, Graphics, Rectangle, Text, TextStyle } from 'pixi.js'
 
-import type { PostIt } from '@/types/board'
+import type { NoteColor, NoteStatus, PostIt } from '@/types/board'
 
 export const POST_IT_SIZE = 210
+
+function clampColorChannel(value: number) {
+  return Math.max(0, Math.min(255, Math.round(value)))
+}
+
+function getStatusColor(color: NoteColor, status: NoteStatus) {
+  const channels = color
+    .slice(1)
+    .match(/.{2}/g)!
+    .map((channel) => Number.parseInt(channel, 16))
+
+  if (status === 'done') {
+    return channels.reduce(
+      (result, channel) => result * 256 + clampColorChannel(channel + (255 - channel) * 0.72),
+      0,
+    )
+  }
+
+  if (status === 'in-progress') {
+    const midpoint = (Math.max(...channels) + Math.min(...channels)) / 2
+    return channels.reduce(
+      (result, channel) => result * 256 + clampColorChannel(midpoint + (channel - midpoint) * 1.35),
+      0,
+    )
+  }
+
+  return Number.parseInt(color.slice(1), 16)
+}
 
 export class PostItView extends Container {
   readonly noteId: string
@@ -65,10 +93,14 @@ export class PostItView extends Container {
             ? 'OFFEN'
             : ''
     this.priority.text = note.priority === 'high' ? '!' : note.priority === 'low' ? '↓' : ''
+    const contentAlpha = note.status === 'done' ? 0.42 : 1
+    this.title.alpha = contentAlpha
+    this.status.alpha = contentAlpha
+    this.priority.alpha = contentAlpha
     this.background
       .clear()
       .rect(0, 0, POST_IT_SIZE, POST_IT_SIZE)
-      .fill({ color: note.color })
+      .fill({ color: getStatusColor(note.color, note.status) })
       .moveTo(0, POST_IT_SIZE)
       .lineTo(POST_IT_SIZE, POST_IT_SIZE)
       .stroke({ color: 0x000000, alpha: 0.06, width: 2 })
