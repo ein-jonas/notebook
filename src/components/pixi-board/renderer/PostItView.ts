@@ -1,8 +1,7 @@
 import { Container, Graphics, Rectangle, Text, TextStyle } from 'pixi.js'
 
+import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { NoteColor, NoteStatus, PostIt } from '@/types/board'
-
-export const POST_IT_SIZE = 210
 
 function clampColorChannel(value: number) {
   return Math.max(0, Math.min(255, Math.round(value)))

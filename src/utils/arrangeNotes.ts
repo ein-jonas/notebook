@@ -1,3 +1,5 @@
+import { GRID_SIZE, POST_IT_SIZE } from '@/constants/boardLayout'
+
 interface PositionedItem {
   position: { x: number; y: number }
 }
@@ -14,7 +16,7 @@ function centerY(item: PositionedItem, cardSize: number) {
 
 export function sortBySpatialRows<Item extends PositionedItem>(
   items: Item[],
-  cardSize = 210,
+  cardSize = POST_IT_SIZE,
   rowThreshold = cardSize * 0.65,
 ) {
   const remaining = [...items]
@@ -48,14 +50,14 @@ export function arrangeAsTable<Item extends PositionedItem>(
   options: ArrangeOptions = {},
 ) {
   if (items.length === 0) return []
-  const cardSize = options.cardSize ?? 210
-  const gap = options.gap ?? 28
+  const cardSize = options.cardSize ?? POST_IT_SIZE
+  const gap = options.gap ?? GRID_SIZE - POST_IT_SIZE
   const rowThreshold = options.rowThreshold ?? cardSize * 0.65
   const columns = Math.ceil(Math.sqrt(items.length))
   const step = cardSize + gap
   const origin = {
-    x: Math.min(...items.map((item) => item.position.x)),
-    y: Math.min(...items.map((item) => item.position.y)),
+    x: Math.round(Math.min(...items.map((item) => item.position.x)) / GRID_SIZE) * GRID_SIZE,
+    y: Math.round(Math.min(...items.map((item) => item.position.y)) / GRID_SIZE) * GRID_SIZE,
   }
 
   return sortBySpatialRows(items, cardSize, rowThreshold).map((item, index) => ({

@@ -7,6 +7,7 @@ import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
 import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
+import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
 import { arrangeAsTable } from '@/utils/arrangeNotes'
 import { exportBoard } from '@/utils/exportBoard'
@@ -75,8 +76,8 @@ function alignSelectionToGrid() {
   selectedNotes.value.forEach((note) =>
     boardsStore.updateNote(boardId.value, note.id, {
       position: {
-        x: Math.round(note.position.x / 28) * 28,
-        y: Math.round(note.position.y / 28) * 28,
+        x: Math.round(note.position.x / GRID_SIZE) * GRID_SIZE,
+        y: Math.round(note.position.y / GRID_SIZE) * GRID_SIZE,
       },
     }),
   )

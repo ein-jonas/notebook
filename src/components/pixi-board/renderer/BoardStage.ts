@@ -1,10 +1,11 @@
 import { Container } from 'pixi.js'
 
+import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { PostIt } from '@/types/board'
 
 import { GridLayer } from './GridLayer'
 import { HelperLines } from './HelperLines'
-import { POST_IT_SIZE, PostItView } from './PostItView'
+import { PostItView } from './PostItView'
 import { SelectionLayer } from './SelectionLayer'
 import type { Point, SnapLine, Viewport } from './types'
 
