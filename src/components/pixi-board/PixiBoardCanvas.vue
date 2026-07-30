@@ -3,11 +3,12 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
-import type { NoteMove, Point } from '@/components/pixi-board/renderer/types'
+import type { NoteMove, Point, StackRenderData } from '@/components/pixi-board/renderer/types'
 import type { PostIt } from '@/types/board'
 
 const props = defineProps<{
   notes: PostIt[]
+  stacks: StackRenderData[]
   selectedIds: string[]
   editingId: string | null
   selectTitleOnEdit: boolean
@@ -22,6 +23,10 @@ const emit = defineEmits<{
   updateTitle: [noteId: string, title: string]
   editChange: [noteId: string | null]
   placeNote: [noteId: string, position: Point]
+  stackCreate: [noteIds: string[], position: Point]
+  stackAdd: [noteId: string, stackId: string]
+  stackMove: [stackId: string, position: Point]
+  stackOpen: [stackId: string]
   toggleGrid: []
 }>()
 
@@ -32,6 +37,7 @@ let destroyed = false
 function syncState() {
   renderer?.setState({
     notes: props.notes,
+    stacks: props.stacks,
     selectedIds: props.selectedIds,
     editingId: props.editingId,
     selectTitleOnEdit: props.selectTitleOnEdit,
@@ -54,6 +60,7 @@ watch(
   () =>
     [
       props.notes,
+      props.stacks,
       props.selectedIds,
       props.editingId,
       props.selectTitleOnEdit,
@@ -69,6 +76,10 @@ onMounted(async () => {
     selectionChange: (noteIds) => emit('selectionChange', noteIds),
     notesMove: (positions) => emit('move', positions),
     notesDuplicate: (copies) => emit('duplicate', copies),
+    stackCreate: (noteIds, position) => emit('stackCreate', noteIds, position),
+    stackAdd: (noteId, stackId) => emit('stackAdd', noteId, stackId),
+    stackMove: (stackId, position) => emit('stackMove', stackId, position),
+    stackOpen: (stackId) => emit('stackOpen', stackId),
     noteAdd: (position) => emit('add', position),
     titleChange: (noteId, title) => emit('updateTitle', noteId, title),
     editChange: (noteId) => emit('editChange', noteId),

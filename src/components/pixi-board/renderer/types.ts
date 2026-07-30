@@ -10,6 +10,13 @@ export interface NoteMove {
   position: Point
 }
 
+export interface StackRenderData {
+  id: string
+  title: string
+  position: Point
+  count: number
+}
+
 export interface Viewport {
   x: number
   y: number
@@ -20,6 +27,10 @@ export interface RendererEvents {
   selectionChange(noteIds: string[]): void
   notesMove(positions: NoteMove[]): void
   notesDuplicate(copies: Array<{ sourceId: string; position: Point }>): void
+  stackCreate(noteIds: string[], position: Point): void
+  stackAdd(noteId: string, stackId: string): void
+  stackMove(stackId: string, position: Point): void
+  stackOpen(stackId: string): void
   noteAdd(position: Point): void
   titleChange(noteId: string, title: string): void
   editChange(noteId: string | null): void
@@ -27,6 +38,7 @@ export interface RendererEvents {
 
 export interface RendererState {
   notes: PostIt[]
+  stacks: StackRenderData[]
   selectedIds: string[]
   editingId: string | null
   selectTitleOnEdit: boolean

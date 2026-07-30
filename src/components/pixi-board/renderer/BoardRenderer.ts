@@ -8,7 +8,7 @@ import { InputController } from './InputController'
 import { RenderLoop } from './RenderLoop'
 import { SnapEngine } from './SnapEngine'
 import { TextEditorOverlay } from './TextEditorOverlay'
-import type { Point, RendererEvents, RendererState } from './types'
+import type { Point, RendererEvents, RendererState, StackRenderData } from './types'
 
 interface DragState {
   start: Point
@@ -25,6 +25,14 @@ interface SelectionState {
   mode: 'replace' | 'add' | 'subtract'
 }
 
+interface StackDragState {
+  id: string
+  start: Point
+  origin: Point
+  preview: Point
+  moved: boolean
+}
+
 export class BoardRenderer {
   private readonly app = new Application()
   private readonly stage = new BoardStage()
@@ -33,8 +41,10 @@ export class BoardRenderer {
   private input: InputController | null = null
   private editor: TextEditorOverlay | null = null
   private notes: PostIt[] = []
+  private stacks: StackRenderData[] = []
   private selectedIds: string[] = []
   private drag: DragState | null = null
+  private stackDrag: StackDragState | null = null
   private selection: SelectionState | null = null
   private initialViewFitted = false
   private pointerPosition: Point = { x: 220, y: 180 }
@@ -85,12 +95,14 @@ export class BoardRenderer {
 
   setState(state: RendererState) {
     this.notes = state.notes
+    this.stacks = state.stacks
     this.selectedIds = [...state.selectedIds]
     this.stage.setNotes(state.notes, state.selectedIds)
+    this.stage.setStacks(state.stacks)
     this.stage.setEditing(state.editingId)
     this.stage.grid.setVisible(state.gridVisible)
     this.setEditingId(state.editingId, state.selectTitleOnEdit)
-    if (!this.initialViewFitted && state.notes.length > 0) {
+    if (!this.initialViewFitted && (state.notes.length > 0 || state.stacks.length > 0)) {
       this.initialViewFitted = true
       this.resetView()
     }
@@ -109,16 +121,20 @@ export class BoardRenderer {
   }
 
   resetView() {
-    if (this.notes.length === 0) {
+    const items = [
+      ...this.notes.map((note) => note.position),
+      ...this.stacks.map((stack) => stack.position),
+    ]
+    if (items.length === 0) {
       this.stage.setViewport({ x: 0, y: 0, scale: 1 })
       return
     }
 
     const padding = 64
-    const left = Math.min(...this.notes.map((note) => note.position.x))
-    const top = Math.min(...this.notes.map((note) => note.position.y))
-    const right = Math.max(...this.notes.map((note) => note.position.x + POST_IT_SIZE))
-    const bottom = Math.max(...this.notes.map((note) => note.position.y + POST_IT_SIZE))
+    const left = Math.min(...items.map((position) => position.x))
+    const top = Math.min(...items.map((position) => position.y))
+    const right = Math.max(...items.map((position) => position.x + POST_IT_SIZE))
+    const bottom = Math.max(...items.map((position) => position.y + POST_IT_SIZE))
     const contentWidth = right - left
     const contentHeight = bottom - top
     const availableWidth = Math.max(1, this.host.clientWidth - padding * 2)
@@ -168,6 +184,18 @@ export class BoardRenderer {
         preview: [],
         moved: false,
         duplicate: modifiers.duplicate,
+      }
+      return
+    }
+    const stackHit = this.stage.findStackAt(point)
+    if (stackHit) {
+      this.setSelection([])
+      this.stackDrag = {
+        id: stackHit.stackId,
+        start: point,
+        origin: { x: stackHit.x, y: stackHit.y },
+        preview: { x: stackHit.x, y: stackHit.y },
+        moved: false,
       }
       return
     }
@@ -227,6 +255,17 @@ export class BoardRenderer {
         this.stage.moveNotes(this.drag.preview)
       }
       this.stage.showHelperLines(snap.lines)
+    } else if (this.stackDrag) {
+      const delta = {
+        x: point.x - this.stackDrag.start.x,
+        y: point.y - this.stackDrag.start.y,
+      }
+      if (Math.abs(delta.x) + Math.abs(delta.y) > 2) this.stackDrag.moved = true
+      this.stackDrag.preview = {
+        x: this.stackDrag.origin.x + delta.x,
+        y: this.stackDrag.origin.y + delta.y,
+      }
+      this.stage.moveStack(this.stackDrag.id, this.stackDrag.preview)
     } else if (this.selection) {
       this.selection.mode = modifiers.subtractive
         ? 'subtract'
@@ -252,12 +291,28 @@ export class BoardRenderer {
             this.drag.preview.map(({ id, position }) => ({ sourceId: id, position })),
           )
         } else {
-          this.events.notesMove(this.drag.preview)
+          const drop = this.getContainerDrop(this.drag.preview)
+          if (drop?.type === 'stack') {
+            this.events.stackAdd(drop.noteId, drop.stackId)
+          } else if (drop?.type === 'create') {
+            this.events.stackCreate([drop.noteId, drop.targetNoteId], drop.position)
+          } else {
+            this.events.notesMove(this.drag.preview)
+          }
         }
       }
       this.drag = null
       this.stage.hideDuplicatePreview()
       this.stage.hideHelperLines()
+      return
+    }
+    if (this.stackDrag) {
+      if (this.stackDrag.moved) {
+        this.events.stackMove(this.stackDrag.id, this.stackDrag.preview)
+      } else {
+        this.events.stackOpen(this.stackDrag.id)
+      }
+      this.stackDrag = null
       return
     }
     if (this.selection) {
@@ -285,12 +340,48 @@ export class BoardRenderer {
 
   private handleDoubleClick(screenPoint: Point) {
     const point = this.stage.screenToWorld(screenPoint)
+    const stack = this.stage.findStackAt(point)
+    if (stack) {
+      this.events.stackOpen(stack.stackId)
+      return
+    }
     const hit = this.stage.findNoteAt(point)
     if (hit) {
       const note = this.notes.find((item) => item.id === hit.noteId)
       if (note) this.openEditor(note, false)
     } else {
       this.events.noteAdd({ x: point.x - 105, y: point.y - 105 })
+    }
+  }
+
+  private getContainerDrop(moves: Array<{ id: string; position: Point }>) {
+    if (moves.length !== 1) return null
+    const move = moves[0]
+    const overlapArea = (position: Point) => {
+      const overlapX = Math.max(
+        0,
+        Math.min(move.position.x + POST_IT_SIZE, position.x + POST_IT_SIZE) -
+          Math.max(move.position.x, position.x),
+      )
+      const overlapY = Math.max(
+        0,
+        Math.min(move.position.y + POST_IT_SIZE, position.y + POST_IT_SIZE) -
+          Math.max(move.position.y, position.y),
+      )
+      return overlapX * overlapY
+    }
+    const threshold = POST_IT_SIZE * POST_IT_SIZE * 0.65
+    const stack = this.stacks.find((item) => overlapArea(item.position) >= threshold)
+    if (stack) return { type: 'stack' as const, noteId: move.id, stackId: stack.id }
+    const target = this.notes.find(
+      (note) => note.id !== move.id && overlapArea(note.position) >= threshold,
+    )
+    if (!target) return null
+    return {
+      type: 'create' as const,
+      noteId: move.id,
+      targetNoteId: target.id,
+      position: { ...target.position },
     }
   }
 

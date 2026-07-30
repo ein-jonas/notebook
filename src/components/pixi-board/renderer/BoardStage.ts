@@ -7,7 +7,8 @@ import { GridLayer } from './GridLayer'
 import { HelperLines } from './HelperLines'
 import { PostItView } from './PostItView'
 import { SelectionLayer } from './SelectionLayer'
-import type { Point, SnapLine, Viewport } from './types'
+import { StackView } from './StackView'
+import type { Point, SnapLine, StackRenderData, Viewport } from './types'
 
 export class BoardStage {
   readonly root = new Container()
@@ -16,20 +17,43 @@ export class BoardStage {
   readonly helperLines = new HelperLines()
   readonly selection = new SelectionLayer()
   private readonly noteLayer = new Container()
+  private readonly stackLayer = new Container()
   private readonly duplicatePreviewLayer = new Container()
   private readonly noteViews = new Map<string, PostItView>()
+  private readonly stackViews = new Map<string, StackView>()
   private readonly duplicatePreviews = new Map<string, PostItView>()
   private viewport: Viewport = { x: 0, y: 0, scale: 1 }
 
   constructor() {
     this.world.addChild(
       this.grid,
+      this.stackLayer,
       this.noteLayer,
       this.duplicatePreviewLayer,
       this.helperLines,
       this.selection,
     )
     this.root.addChild(this.world)
+  }
+
+  setStacks(stacks: StackRenderData[]) {
+    const incomingIds = new Set(stacks.map((stack) => stack.id))
+    this.stackViews.forEach((view, id) => {
+      if (!incomingIds.has(id)) {
+        this.stackLayer.removeChild(view)
+        view.destroy({ children: true })
+        this.stackViews.delete(id)
+      }
+    })
+    stacks.forEach((stack) => {
+      let view = this.stackViews.get(stack.id)
+      if (!view) {
+        view = new StackView(stack)
+        this.stackViews.set(stack.id, view)
+        this.stackLayer.addChild(view)
+      }
+      view.update(stack)
+    })
   }
 
   setNotes(notes: PostIt[], selectedIds: string[]) {
@@ -92,6 +116,11 @@ export class BoardStage {
     return ordered.find((view) => view.containsPoint(point.x, point.y)) ?? null
   }
 
+  findStackAt(point: Point) {
+    const ordered = [...this.stackViews.values()].reverse()
+    return ordered.find((view) => view.containsPoint(point)) ?? null
+  }
+
   selectInRect(start: Point, end: Point) {
     const left = Math.min(start.x, end.x)
     const right = Math.max(start.x, end.x)
@@ -112,6 +141,10 @@ export class BoardStage {
     positions.forEach(({ id, position }) => {
       this.noteViews.get(id)?.position.set(position.x, position.y)
     })
+  }
+
+  moveStack(stackId: string, position: Point) {
+    this.stackViews.get(stackId)?.position.set(position.x, position.y)
   }
 
   bringNotesToFront(noteIds: string[]) {
@@ -168,5 +201,6 @@ export class BoardStage {
     this.hideDuplicatePreview()
     this.root.destroy({ children: true })
     this.noteViews.clear()
+    this.stackViews.clear()
   }
 }

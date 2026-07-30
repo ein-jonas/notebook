@@ -20,6 +20,7 @@ const boardsStore = useBoardsStore()
 const boardCanvas = ref<InstanceType<typeof PixiBoardCanvas>>()
 const editingName = ref(false)
 const inboxOpen = ref(false)
+const openStackId = ref<string | null>(null)
 const gridVisible = ref(localStorage.getItem('pinboard.grid-visible') !== 'false')
 
 const boardId = computed(() => String(route.params.boardId))
@@ -30,6 +31,26 @@ const inboxNotes = computed(
   () =>
     board.value?.notes
       .filter((note) => note.containerId === inbox.value?.id)
+      .sort((first, second) => first.containerOrder - second.containerOrder) ?? [],
+)
+const stacks = computed(
+  () =>
+    board.value?.containers
+      .filter((container) => container.type === 'stack' && container.position)
+      .map((container) => ({
+        id: container.id,
+        title: container.title,
+        position: container.position!,
+        count: board.value!.notes.filter((note) => note.containerId === container.id).length,
+      })) ?? [],
+)
+const openStack = computed(() =>
+  board.value?.containers.find((container) => container.id === openStackId.value),
+)
+const openStackNotes = computed(
+  () =>
+    board.value?.notes
+      .filter((note) => note.containerId === openStackId.value)
       .sort((first, second) => first.containerOrder - second.containerOrder) ?? [],
 )
 const selectedNotes = computed(() =>
@@ -129,7 +150,14 @@ function handleRendererEdit(noteId: string | null) {
 
 function toggleInbox() {
   inboxOpen.value = !inboxOpen.value
+  openStackId.value = null
   if (inboxOpen.value) boardsStore.selectNotes([])
+}
+
+function openStackDrawer(stackId: string) {
+  inboxOpen.value = false
+  openStackId.value = stackId
+  boardsStore.selectNotes([])
 }
 
 onMounted(() => {
@@ -187,6 +215,7 @@ onBeforeUnmount(() => {
       <PixiBoardCanvas
         ref="boardCanvas"
         :notes="boardNotes"
+        :stacks="stacks"
         :selected-ids="boardsStore.selectedNoteIds"
         :editing-id="boardsStore.editingNoteId"
         :select-title-on-edit="boardsStore.selectTitleOnEdit"
@@ -194,6 +223,7 @@ onBeforeUnmount(() => {
         @selection-change="
           (noteIds) => {
             inboxOpen = false
+            openStackId = null
             boardsStore.selectNotes(noteIds)
           }
         "
@@ -203,6 +233,10 @@ onBeforeUnmount(() => {
         @update-title="(noteId, title) => boardsStore.updateNote(boardId, noteId, { title })"
         @edit-change="handleRendererEdit"
         @place-note="placeFromInbox"
+        @stack-create="(noteIds, position) => boardsStore.createStack(boardId, noteIds, position)"
+        @stack-add="(noteId, stackId) => boardsStore.addNoteToStack(boardId, noteId, stackId)"
+        @stack-move="(stackId, position) => boardsStore.moveStack(boardId, stackId, position)"
+        @stack-open="openStackDrawer"
         @toggle-grid="gridVisible = !gridVisible"
       />
       <Transition name="toolbar">
@@ -221,6 +255,16 @@ onBeforeUnmount(() => {
           @close="boardsStore.selectNotes([])"
           @update="handleBulkUpdate"
           @delete="boardsStore.deleteNotes(boardId)"
+        />
+      </Transition>
+      <Transition name="panel">
+        <CardContainerDrawer
+          v-if="openStack"
+          :title="openStack.title"
+          :notes="openStackNotes"
+          @close="openStackId = null"
+          @place="placeFromInbox"
+          @delete="boardsStore.deleteNote(boardId, $event)"
         />
       </Transition>
       <Transition name="panel">

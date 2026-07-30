@@ -125,7 +125,65 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function placeNoteOnBoard(boardId: string, noteId: string, position: { x: number; y: number }) {
+    const board = getBoard.value(boardId)
+    const previousContainerId = board?.notes.find((note) => note.id === noteId)?.containerId
     updateNote(boardId, noteId, { containerId: null, containerOrder: 0, position })
+    removeEmptyStack(boardId, previousContainerId)
+  }
+
+  function createStack(boardId: string, noteIds: string[], position: { x: number; y: number }) {
+    const board = getBoard.value(boardId)
+    if (!board || noteIds.length < 2) return
+    const now = new Date().toISOString()
+    const stackId = crypto.randomUUID()
+    board.containers.push({
+      id: stackId,
+      type: 'stack',
+      title: 'Stapel',
+      position,
+      createdAt: now,
+      updatedAt: now,
+    })
+    noteIds.forEach((noteId, index) => {
+      const note = board.notes.find((item) => item.id === noteId)
+      if (note) Object.assign(note, { containerId: stackId, containerOrder: index, updatedAt: now })
+    })
+    board.updatedAt = now
+    selectNotes([])
+    return stackId
+  }
+
+  function addNoteToStack(boardId: string, noteId: string, stackId: string) {
+    const board = getBoard.value(boardId)
+    const stack = board?.containers.find(
+      (container) => container.id === stackId && container.type === 'stack',
+    )
+    const note = board?.notes.find((item) => item.id === noteId)
+    if (!board || !stack || !note) return
+    const previousContainerId = note.containerId
+    const order = board.notes.filter((item) => item.containerId === stackId).length
+    updateNote(boardId, noteId, { containerId: stackId, containerOrder: order })
+    removeEmptyStack(boardId, previousContainerId)
+    selectNotes([])
+  }
+
+  function moveStack(boardId: string, stackId: string, position: { x: number; y: number }) {
+    const board = getBoard.value(boardId)
+    const stack = board?.containers.find((container) => container.id === stackId)
+    if (!board || !stack || stack.type !== 'stack') return
+    stack.position = position
+    stack.updatedAt = new Date().toISOString()
+    board.updatedAt = stack.updatedAt
+  }
+
+  function removeEmptyStack(boardId: string, containerId: string | null | undefined) {
+    if (!containerId) return
+    const board = getBoard.value(boardId)
+    const container = board?.containers.find((item) => item.id === containerId)
+    if (!board || container?.type !== 'stack') return
+    if (board.notes.some((note) => note.containerId === containerId)) return
+    board.containers = board.containers.filter((item) => item.id !== containerId)
+    board.updatedAt = new Date().toISOString()
   }
 
   function updateNote(boardId: string, noteId: string, patch: Partial<PostIt>) {
@@ -147,11 +205,15 @@ export const useBoardsStore = defineStore('boards', () => {
     const board = getBoard.value(boardId)
     if (!board) return
     const ids = new Set(noteIds)
+    const affectedContainers = new Set(
+      board.notes.filter((note) => ids.has(note.id)).map((note) => note.containerId),
+    )
     board.notes = board.notes.filter((note) => !ids.has(note.id))
     board.updatedAt = new Date().toISOString()
     selectedNoteIds.value = []
     editingNoteId.value = null
     selectTitleOnEdit.value = false
+    affectedContainers.forEach((containerId) => removeEmptyStack(boardId, containerId))
   }
 
   function selectNotes(noteIds: string[]) {
@@ -271,6 +333,9 @@ export const useBoardsStore = defineStore('boards', () => {
     addNote,
     addQuickNote,
     placeNoteOnBoard,
+    createStack,
+    addNoteToStack,
+    moveStack,
     updateNote,
     deleteNote,
     deleteNotes,
