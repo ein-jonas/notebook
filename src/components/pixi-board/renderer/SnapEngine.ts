@@ -7,6 +7,15 @@ interface SnapNote {
 }
 
 const SNAP_DISTANCE = 14
+const SNAP_NEIGHBOR_GAP = 64
+
+function axisGap(sourceStart: number, targetStart: number) {
+  return Math.max(
+    0,
+    sourceStart - (targetStart + POST_IT_SIZE),
+    targetStart - (sourceStart + POST_IT_SIZE),
+  )
+}
 
 function anchors(position: Point) {
   return {
@@ -28,36 +37,40 @@ export class SnapEngine {
       stationary.forEach((target) => {
         const sourceAnchors = anchors(source.position)
         const targetAnchors = anchors(target.position)
-        sourceAnchors.x.forEach((sourceX) => {
-          targetAnchors.x.forEach((targetX) => {
-            const distance = targetX - sourceX
-            if (Math.abs(distance) <= SNAP_DISTANCE && Math.abs(distance) < bestX) {
-              bestX = Math.abs(distance)
-              deltaX = distance
-              xLine = {
-                axis: 'x',
-                value: targetX,
-                from: Math.min(source.position.y, target.position.y) - 24,
-                to: Math.max(source.position.y, target.position.y) + POST_IT_SIZE + 24,
+        if (axisGap(source.position.y, target.position.y) <= SNAP_NEIGHBOR_GAP) {
+          sourceAnchors.x.forEach((sourceX) => {
+            targetAnchors.x.forEach((targetX) => {
+              const distance = targetX - sourceX
+              if (Math.abs(distance) <= SNAP_DISTANCE && Math.abs(distance) < bestX) {
+                bestX = Math.abs(distance)
+                deltaX = distance
+                xLine = {
+                  axis: 'x',
+                  value: targetX,
+                  from: Math.min(source.position.y, target.position.y) - 24,
+                  to: Math.max(source.position.y, target.position.y) + POST_IT_SIZE + 24,
+                }
               }
-            }
+            })
           })
-        })
-        sourceAnchors.y.forEach((sourceY) => {
-          targetAnchors.y.forEach((targetY) => {
-            const distance = targetY - sourceY
-            if (Math.abs(distance) <= SNAP_DISTANCE && Math.abs(distance) < bestY) {
-              bestY = Math.abs(distance)
-              deltaY = distance
-              yLine = {
-                axis: 'y',
-                value: targetY,
-                from: Math.min(source.position.x, target.position.x) - 24,
-                to: Math.max(source.position.x, target.position.x) + POST_IT_SIZE + 24,
+        }
+        if (axisGap(source.position.x, target.position.x) <= SNAP_NEIGHBOR_GAP) {
+          sourceAnchors.y.forEach((sourceY) => {
+            targetAnchors.y.forEach((targetY) => {
+              const distance = targetY - sourceY
+              if (Math.abs(distance) <= SNAP_DISTANCE && Math.abs(distance) < bestY) {
+                bestY = Math.abs(distance)
+                deltaY = distance
+                yLine = {
+                  axis: 'y',
+                  value: targetY,
+                  from: Math.min(source.position.x, target.position.x) - 24,
+                  to: Math.max(source.position.x, target.position.x) + POST_IT_SIZE + 24,
+                }
               }
-            }
+            })
           })
-        })
+        }
       })
     })
 
