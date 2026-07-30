@@ -23,6 +23,7 @@ const editingName = ref(false)
 const quickAddOpen = ref(false)
 const inboxOpen = ref(false)
 const openStackId = ref<string | null>(null)
+const stagedEditingNoteId = ref<string | null>(null)
 const gridVisible = ref(localStorage.getItem('pinboard.grid-visible') !== 'false')
 
 const boardId = computed(() => String(route.params.boardId))
@@ -57,6 +58,9 @@ const openStackNotes = computed(
 )
 const selectedNotes = computed(() =>
   boardNotes.value.filter((note) => boardsStore.selectedNoteIds.includes(note.id)),
+)
+const stagedEditingNote = computed(() =>
+  board.value?.notes.find((note) => note.id === stagedEditingNoteId.value),
 )
 
 watch(
@@ -141,6 +145,25 @@ function handleBulkUpdate(patch: Parameters<typeof boardsStore.updateNotes>[2]) 
   boardsStore.updateNotes(boardId.value, boardsStore.selectedNoteIds, patch)
 }
 
+function editStagedNote(noteId: string) {
+  boardsStore.selectNotes([])
+  inboxOpen.value = false
+  openStackId.value = null
+  stagedEditingNoteId.value = noteId
+}
+
+function updateStagedNote(patch: Parameters<typeof boardsStore.updateNote>[2]) {
+  if (!stagedEditingNoteId.value) return
+  boardsStore.updateNote(boardId.value, stagedEditingNoteId.value, patch)
+}
+
+function deleteStagedNote() {
+  if (!stagedEditingNoteId.value) return
+  const noteId = stagedEditingNoteId.value
+  stagedEditingNoteId.value = null
+  boardsStore.deleteNote(boardId.value, noteId)
+}
+
 function handleRendererMove(moves: NoteMove[]) {
   moves.forEach(({ id, position }) => boardsStore.updateNote(boardId.value, id, { position }))
 }
@@ -164,6 +187,7 @@ function handleRendererEdit(noteId: string | null) {
 }
 
 function toggleInbox() {
+  stagedEditingNoteId.value = null
   inboxOpen.value = !inboxOpen.value
   openStackId.value = null
   if (inboxOpen.value) boardsStore.selectNotes([])
@@ -175,6 +199,7 @@ function addQuickNote(title: string) {
 }
 
 function openStackDrawer(stackId: string) {
+  stagedEditingNoteId.value = null
   inboxOpen.value = false
   openStackId.value = stackId
   boardsStore.selectNotes([])
@@ -239,6 +264,7 @@ onBeforeUnmount(() => {
           (noteIds) => {
             inboxOpen = false
             openStackId = null
+            stagedEditingNoteId = null
             boardsStore.selectNotes(noteIds)
           }
         "
@@ -273,12 +299,22 @@ onBeforeUnmount(() => {
         />
       </Transition>
       <Transition name="panel">
+        <NoteMetaPanel
+          v-if="stagedEditingNote"
+          :notes="[stagedEditingNote]"
+          @close="stagedEditingNoteId = null"
+          @update="updateStagedNote"
+          @delete="deleteStagedNote"
+        />
+      </Transition>
+      <Transition name="panel">
         <CardContainerDrawer
           v-if="openStack"
           :title="openStack.title"
           :notes="openStackNotes"
           can-explode
           @close="openStackId = null"
+          @edit="editStagedNote"
           @place="placeFromInbox"
           @delete="boardsStore.deleteNote(boardId, $event)"
           @explode="explodeOpenStack"
@@ -290,6 +326,7 @@ onBeforeUnmount(() => {
           title="Inbox"
           :notes="inboxNotes"
           @close="inboxOpen = false"
+          @edit="editStagedNote"
           @place="placeFromInbox"
           @delete="boardsStore.deleteNote(boardId, $event)"
         />

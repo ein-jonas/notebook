@@ -183,8 +183,16 @@ export const useBoardsStore = defineStore('boards', () => {
     const container = board?.containers.find((item) => item.id === containerId)
     if (!board || container?.type !== 'stack') return
     const remainingNotes = board.notes.filter((note) => note.containerId === containerId)
-    if (remainingNotes.length > 1) return
     const now = new Date().toISOString()
+    if (remainingNotes.length > 1) {
+      const topNote = remainingNotes.sort(
+        (first, second) => first.containerOrder - second.containerOrder,
+      )[0]
+      container.title = topNote.title.trim() || 'Stapel'
+      container.updatedAt = now
+      board.updatedAt = now
+      return
+    }
     const remainingNote = remainingNotes[0]
     if (remainingNote) {
       Object.assign(remainingNote, {
@@ -205,6 +213,15 @@ export const useBoardsStore = defineStore('boards', () => {
     Object.assign(note, patch, { updatedAt: new Date().toISOString() })
     if (patch.color && selectedNoteIds.value.includes(noteId)) {
       lastSelectedColor.value = patch.color
+    }
+    if (typeof patch.title === 'string' && note.containerId && note.containerOrder === 0) {
+      const stack = board.containers.find(
+        (container) => container.id === note.containerId && container.type === 'stack',
+      )
+      if (stack) {
+        stack.title = patch.title.trim() || 'Stapel'
+        stack.updatedAt = note.updatedAt
+      }
     }
     board.updatedAt = note.updatedAt
   }

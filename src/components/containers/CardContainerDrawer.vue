@@ -9,6 +9,7 @@ withDefaults(defineProps<{ title: string; notes: PostIt[]; canExplode?: boolean 
 const emit = defineEmits<{
   close: []
   place: [noteId: string]
+  edit: [noteId: string]
   delete: [noteId: string]
   explode: []
 }>()
@@ -40,7 +41,10 @@ function startDrag(event: DragEvent, noteId: string) {
       >
         <strong>{{ note.title }}</strong>
         <div>
-          <BaseButton variant="ghost" @click="emit('place', note.id)">Aufs Board</BaseButton>
+          <div class="staged-note__actions">
+            <BaseButton variant="ghost" @click="emit('edit', note.id)">Bearbeiten</BaseButton>
+            <BaseButton variant="ghost" @click="emit('place', note.id)">Aufs Board</BaseButton>
+          </div>
           <button type="button" aria-label="Post-it löschen" @click="emit('delete', note.id)">
             ×
           </button>
@@ -123,6 +127,12 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.staged-note__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .staged-note button:not(.base-button) {
