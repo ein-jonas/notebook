@@ -16,7 +16,7 @@ function getStatusColor(color: NoteColor, status: NoteStatus) {
 
   if (status === 'done') {
     return channels.reduce(
-      (result, channel) => result * 256 + clampColorChannel(channel + (255 - channel) * 0.72),
+      (result, channel) => result * 256 + clampColorChannel(channel + (255 - channel) * 0.86),
       0,
     )
   }
@@ -24,7 +24,7 @@ function getStatusColor(color: NoteColor, status: NoteStatus) {
   if (status === 'in-progress') {
     const midpoint = (Math.max(...channels) + Math.min(...channels)) / 2
     return channels.reduce(
-      (result, channel) => result * 256 + clampColorChannel(midpoint + (channel - midpoint) * 1.35),
+      (result, channel) => result * 256 + clampColorChannel(midpoint + (channel - midpoint) * 1.65),
       0,
     )
   }
@@ -93,10 +93,6 @@ export class PostItView extends Container {
             ? 'OFFEN'
             : ''
     this.priority.text = note.priority === 'high' ? '!' : note.priority === 'low' ? '↓' : ''
-    const contentAlpha = note.status === 'done' ? 0.42 : 1
-    this.title.alpha = contentAlpha
-    this.status.alpha = contentAlpha
-    this.priority.alpha = contentAlpha
     this.background
       .clear()
       .rect(0, 0, POST_IT_SIZE, POST_IT_SIZE)
