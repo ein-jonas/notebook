@@ -115,6 +115,7 @@ defineExpose({
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #f3f0e7;
 }
 
@@ -125,6 +126,7 @@ defineExpose({
   width: 100%;
   height: 100%;
   outline: none;
+  touch-action: none;
 }
 
 .pixi-board__empty {

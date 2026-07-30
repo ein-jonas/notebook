@@ -108,7 +108,17 @@ export class InputController {
 
   private handleWheel = (event: WheelEvent) => {
     event.preventDefault()
-    this.callbacks.zoom(this.getPoint(event), event.deltaY)
+    if (event.ctrlKey) {
+      this.callbacks.zoom(this.getPoint(event), event.deltaY * 4)
+      return
+    }
+
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
+    const pageUnit = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? this.canvas.clientHeight : unit
+    this.callbacks.pan({
+      x: -event.deltaX * pageUnit,
+      y: -event.deltaY * pageUnit,
+    })
   }
 
   private handleDoubleClick = (event: MouseEvent) => {
