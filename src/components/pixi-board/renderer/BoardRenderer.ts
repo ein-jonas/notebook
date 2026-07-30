@@ -14,6 +14,7 @@ const HIERARCHY_DROP_DISTANCE = 64
 const HIERARCHY_MIN_OVERLAP = POST_IT_SIZE * 0.35
 
 interface DragState {
+  anchorId: string
   start: Point
   origins: Map<string, Point>
   preview: Array<{ id: string; position: Point }>
@@ -154,6 +155,7 @@ export class BoardRenderer {
       const dragIds = this.withDescendants(ids)
       const selected = new Set(dragIds)
       this.drag = {
+        anchorId: hit.noteId,
         start: point,
         origins: new Map(
           this.notes
@@ -247,7 +249,7 @@ export class BoardRenderer {
             this.drag.preview.map(({ id, position }) => ({ sourceId: id, position })),
           )
         } else {
-          const moves = this.getHierarchyDrop(this.drag.preview)
+          const moves = this.getHierarchyDrop(this.drag.preview, this.drag.anchorId)
           this.stage.moveNotes(moves)
           this.events.notesMove(moves)
         }
@@ -291,12 +293,29 @@ export class BoardRenderer {
     }
   }
 
-  private getHierarchyDrop(moves: NoteMove[]): NoteMove[] {
-    if (moves.length !== 1) return moves
+  private getHierarchyDrop(moves: NoteMove[], anchorId: string): NoteMove[] {
+    const anchorMove = moves.find((move) => move.id === anchorId)
+    const source = this.notes.find((note) => note.id === anchorId)
+    if (!anchorMove || !source) return moves
 
-    const move = moves[0]
-    const source = this.notes.find((note) => note.id === move.id)
-    if (!source) return moves
+    const movingIds = new Set(moves.map((move) => move.id))
+    const translateMoves = (
+      position: Point,
+      relationship: { parentId: string | null; order: number },
+    ) => {
+      const delta = {
+        x: position.x - anchorMove.position.x,
+        y: position.y - anchorMove.position.y,
+      }
+      return moves.map((move) => ({
+        ...move,
+        ...(move.id === anchorId ? relationship : {}),
+        position: {
+          x: move.position.x + delta.x,
+          y: move.position.y + delta.y,
+        },
+      }))
+    }
     const parentById = new Map(this.notes.map((note) => [note.id, note.parentId]))
     const isDescendant = (candidateId: string) => {
       let parentId = parentById.get(candidateId)
@@ -308,73 +327,83 @@ export class BoardRenderer {
       }
       return false
     }
-    const targets = this.notes.filter((note) => note.id !== source.id && !isDescendant(note.id))
+    const targets = this.notes.filter((note) => !movingIds.has(note.id) && !isDescendant(note.id))
     const horizontalOverlap = (target: PostIt) =>
-      Math.min(move.position.x + POST_IT_SIZE, target.position.x + POST_IT_SIZE) -
-      Math.max(move.position.x, target.position.x)
+      Math.min(anchorMove.position.x + POST_IT_SIZE, target.position.x + POST_IT_SIZE) -
+      Math.max(anchorMove.position.x, target.position.x)
     const verticalOverlap = (target: PostIt) =>
-      Math.min(move.position.y + POST_IT_SIZE, target.position.y + POST_IT_SIZE) -
-      Math.max(move.position.y, target.position.y)
+      Math.min(anchorMove.position.y + POST_IT_SIZE, target.position.y + POST_IT_SIZE) -
+      Math.max(anchorMove.position.y, target.position.y)
 
     const childTarget = targets
       .filter(
         (target) =>
-          move.position.y >= target.position.y &&
-          Math.abs(move.position.y - (target.position.y + POST_IT_SIZE)) <=
+          anchorMove.position.y >= target.position.y &&
+          Math.abs(anchorMove.position.y - (target.position.y + POST_IT_SIZE)) <=
             HIERARCHY_DROP_DISTANCE &&
           horizontalOverlap(target) >= HIERARCHY_MIN_OVERLAP,
       )
       .sort(
         (first, second) =>
-          Math.abs(move.position.y - (first.position.y + POST_IT_SIZE)) -
-          Math.abs(move.position.y - (second.position.y + POST_IT_SIZE)),
+          Math.abs(anchorMove.position.y - (first.position.y + POST_IT_SIZE)) -
+          Math.abs(anchorMove.position.y - (second.position.y + POST_IT_SIZE)),
       )[0]
     const siblingTarget = targets
       .filter(
         (target) =>
-          move.position.x >= target.position.x &&
-          Math.abs(move.position.x - (target.position.x + POST_IT_SIZE)) <=
+          anchorMove.position.x >= target.position.x &&
+          Math.abs(anchorMove.position.x - (target.position.x + POST_IT_SIZE)) <=
             HIERARCHY_DROP_DISTANCE &&
           verticalOverlap(target) >= HIERARCHY_MIN_OVERLAP,
       )
       .sort(
         (first, second) =>
-          Math.abs(move.position.x - (first.position.x + POST_IT_SIZE)) -
-          Math.abs(move.position.x - (second.position.x + POST_IT_SIZE)),
+          Math.abs(anchorMove.position.x - (first.position.x + POST_IT_SIZE)) -
+          Math.abs(anchorMove.position.x - (second.position.x + POST_IT_SIZE)),
       )[0]
 
     if (childTarget) {
       const childOrders = this.notes
-        .filter((note) => note.parentId === childTarget.id && note.id !== source.id)
+        .filter((note) => note.parentId === childTarget.id && !movingIds.has(note.id))
         .map((note) => note.order)
-      return [
+      return translateMoves(
         {
-          id: source.id,
+          x: childTarget.position.x,
+          y: childTarget.position.y + GRID_SIZE,
+        },
+        {
           parentId: childTarget.id,
           order: childOrders.length > 0 ? Math.max(...childOrders) + 1 : 0,
-          position: {
-            x: childTarget.position.x,
-            y: childTarget.position.y + GRID_SIZE,
-          },
         },
-      ]
+      )
     }
 
     if (siblingTarget) {
-      return [
+      return translateMoves(
         {
-          id: source.id,
+          x: siblingTarget.position.x + GRID_SIZE,
+          y: siblingTarget.position.y,
+        },
+        {
           parentId: siblingTarget.parentId,
           order: siblingTarget.order + 0.5,
-          position: {
-            x: siblingTarget.position.x + GRID_SIZE,
-            y: siblingTarget.position.y,
-          },
         },
-      ]
+      )
     }
 
-    return moves
+    if (!source.parentId) return moves
+    const rootOrders = this.notes
+      .filter((note) => note.parentId === null && !movingIds.has(note.id))
+      .map((note) => note.order)
+    return moves.map((move) => ({
+      ...move,
+      ...(move.id === anchorId
+        ? {
+            parentId: null,
+            order: rootOrders.length > 0 ? Math.max(...rootOrders) + 1 : 0,
+          }
+        : {}),
+    }))
   }
 
   private withDescendants(noteIds: string[]) {
