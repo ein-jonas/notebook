@@ -19,6 +19,8 @@ const sampleBoards = (): Board[] => {
           priority: 'medium',
           status: 'open',
           dueDate: '',
+          parentId: null,
+          order: 0,
           position: { x: 180, y: 140 },
           createdAt: now,
           updatedAt: now,
@@ -31,6 +33,8 @@ const sampleBoards = (): Board[] => {
           priority: 'medium',
           status: 'open',
           dueDate: '',
+          parentId: null,
+          order: 1,
           position: { x: 470, y: 290 },
           createdAt: now,
           updatedAt: now,
@@ -49,10 +53,12 @@ export const localBoardRepository: BoardRepository = {
       const boards = JSON.parse(value) as Board[]
       return boards.map((board) => ({
         ...board,
-        notes: board.notes.map((note) => ({
+        notes: board.notes.map((note, index) => ({
           ...note,
           priority: note.priority || 'medium',
           status: note.status || 'open',
+          parentId: typeof note.parentId === 'string' ? note.parentId : null,
+          order: Number.isFinite(note.order) ? note.order : index,
         })),
       }))
     } catch {

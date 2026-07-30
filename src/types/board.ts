@@ -12,6 +12,8 @@ export interface PostIt {
   priority: NotePriority
   status: NoteStatus
   dueDate: string
+  parentId: string | null
+  order: number
   position: { x: number; y: number }
   createdAt: string
   updatedAt: string

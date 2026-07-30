@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import BaseIconButton from '@/atomics/BaseIconButton.vue'
 import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
 import type { Point } from '@/components/pixi-board/renderer/types'
 import type { PostIt } from '@/types/board'
+import { formatHierarchyTree } from '@/utils/noteHierarchy'
 
 const props = defineProps<{
   notes: PostIt[]
@@ -25,6 +26,9 @@ const emit = defineEmits<{
 }>()
 
 const host = ref<HTMLElement>()
+const hierarchyDebug = computed(() =>
+  props.notes.some((note) => note.parentId) ? formatHierarchyTree(props.notes) : '',
+)
 let renderer: BoardRenderer | null = null
 let destroyed = false
 
@@ -90,6 +94,7 @@ defineExpose({
     <p v-if="notes.length === 0" class="pixi-board__empty">
       Doppelklick auf die Fläche – und die erste Idee ist da.
     </p>
+    <pre v-if="hierarchyDebug" class="hierarchy-debug">{{ hierarchyDebug }}</pre>
     <div class="pixi-board__zoom">
       <BaseIconButton label="Verkleinern" @click="renderer?.zoomOut()">−</BaseIconButton>
       <BaseIconButton label="Ansicht zurücksetzen" @click="renderer?.resetView()">⌂</BaseIconButton>
@@ -138,6 +143,30 @@ defineExpose({
   text-align: center;
   pointer-events: none;
   transform: translate(-50%, -50%);
+}
+
+.hierarchy-debug {
+  position: absolute;
+  z-index: 10;
+  top: 18px;
+  left: 18px;
+  max-width: min(320px, 35vw);
+  max-height: 45%;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(47, 45, 37, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 8px 24px rgba(47, 45, 37, 0.1);
+  color: var(--ink);
+  font:
+    12px/1.6 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  pointer-events: none;
+  white-space: pre-wrap;
 }
 
 .pixi-board__zoom,

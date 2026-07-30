@@ -11,6 +11,7 @@ import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
 import { arrangeAsTable } from '@/utils/arrangeNotes'
 import { exportBoard } from '@/utils/exportBoard'
+import { inferHierarchyFromPositions } from '@/utils/noteHierarchy'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,6 +88,12 @@ function arrangeSelectionAsTable() {
   if (selectedNotes.value.length === 0) return
   arrangeAsTable(selectedNotes.value).forEach(({ item, position }) => {
     boardsStore.updateNote(boardId.value, item.id, { position })
+  })
+}
+
+function createHierarchyFromSelection() {
+  inferHierarchyFromPositions(selectedNotes.value).forEach(({ id, parentId, order }) => {
+    boardsStore.updateNote(boardId.value, id, { parentId, order })
   })
 }
 
@@ -174,6 +181,7 @@ onBeforeUnmount(() => {
           :count="selectedNotes.length"
           @align-grid="alignSelectionToGrid"
           @arrange-table="arrangeSelectionAsTable"
+          @create-hierarchy="createHierarchyFromSelection"
           @delete="boardsStore.deleteNotes(boardId)"
         />
       </Transition>
