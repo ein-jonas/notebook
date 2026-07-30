@@ -1,4 +1,4 @@
-import { Container } from 'pixi.js'
+import { Container, Graphics } from 'pixi.js'
 
 import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { PostIt } from '@/types/board'
@@ -15,15 +15,18 @@ export class BoardStage {
   readonly grid = new GridLayer()
   readonly helperLines = new HelperLines()
   readonly selection = new SelectionLayer()
+  private readonly hierarchy = new Graphics()
   private readonly noteLayer = new Container()
   private readonly duplicatePreviewLayer = new Container()
   private readonly noteViews = new Map<string, PostItView>()
+  private readonly parentIds = new Map<string, string | null>()
   private readonly duplicatePreviews = new Map<string, PostItView>()
   private viewport: Viewport = { x: 0, y: 0, scale: 1 }
 
   constructor() {
     this.world.addChild(
       this.grid,
+      this.hierarchy,
       this.noteLayer,
       this.duplicatePreviewLayer,
       this.helperLines,
@@ -34,6 +37,8 @@ export class BoardStage {
 
   setNotes(notes: PostIt[], selectedIds: string[]) {
     const incomingIds = new Set(notes.map((note) => note.id))
+    this.parentIds.clear()
+    notes.forEach((note) => this.parentIds.set(note.id, note.parentId))
     this.noteViews.forEach((view, id) => {
       if (!incomingIds.has(id)) {
         this.noteLayer.removeChild(view)
@@ -52,6 +57,7 @@ export class BoardStage {
       view.update(note)
       view.setSelected(selectedIds.includes(note.id))
     })
+    this.drawHierarchy()
   }
 
   setSelected(selectedIds: string[]) {
@@ -111,6 +117,46 @@ export class BoardStage {
   moveNotes(positions: Array<{ id: string; position: Point }>) {
     positions.forEach(({ id, position }) => {
       this.noteViews.get(id)?.position.set(position.x, position.y)
+    })
+    this.drawHierarchy()
+  }
+
+  private drawHierarchy() {
+    this.hierarchy.clear()
+    this.parentIds.forEach((parentId, noteId) => {
+      if (!parentId) return
+      const parent = this.noteViews.get(parentId)
+      const child = this.noteViews.get(noteId)
+      if (!parent || !child) return
+
+      const parentCenter = {
+        x: parent.x + POST_IT_SIZE / 2,
+        y: parent.y + POST_IT_SIZE / 2,
+      }
+      const childCenter = {
+        x: child.x + POST_IT_SIZE / 2,
+        y: child.y + POST_IT_SIZE / 2,
+      }
+      const distance = Math.hypot(childCenter.x - parentCenter.x, childCenter.y - parentCenter.y)
+      if (distance === 0) return
+      const direction = {
+        x: (childCenter.x - parentCenter.x) / distance,
+        y: (childCenter.y - parentCenter.y) / distance,
+      }
+      const perpendicular = { x: -direction.y, y: direction.x }
+      const center = {
+        x: (parentCenter.x + childCenter.x) / 2,
+        y: (parentCenter.y + childCenter.y) / 2,
+      }
+      const tip = { x: center.x + direction.x * 7, y: center.y + direction.y * 7 }
+      const back = { x: center.x - direction.x * 6, y: center.y - direction.y * 6 }
+
+      this.hierarchy
+        .moveTo(tip.x, tip.y)
+        .lineTo(back.x + perpendicular.x * 6, back.y + perpendicular.y * 6)
+        .lineTo(back.x - perpendicular.x * 6, back.y - perpendicular.y * 6)
+        .closePath()
+        .fill({ color: 0x5278ff, alpha: 0.82 })
     })
   }
 
