@@ -40,6 +40,7 @@ export class BoardRenderer {
   private selectedIds: string[] = []
   private drag: DragState | null = null
   private selection: SelectionState | null = null
+  private initialViewFitted = false
   private pointerPosition: Point = { x: 220, y: 180 }
   private readonly renderFrame = () => {
     this.syncEditorPosition()
@@ -93,6 +94,10 @@ export class BoardRenderer {
     this.stage.setEditing(state.editingId)
     this.stage.grid.setVisible(state.gridVisible)
     this.setEditingId(state.editingId, state.selectTitleOnEdit)
+    if (!this.initialViewFitted && state.notes.length > 0) {
+      this.initialViewFitted = true
+      this.resetView()
+    }
   }
 
   setGridVisible(visible: boolean) {
