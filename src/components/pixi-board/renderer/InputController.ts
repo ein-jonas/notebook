@@ -2,9 +2,18 @@ import type { Point } from './types'
 
 interface InputCallbacks {
   pointerPosition(point: Point): void
-  primaryStart(point: Point, modifiers: { additive: boolean; duplicate: boolean }): void
-  primaryMove(point: Point, modifiers: { duplicate: boolean }): void
-  primaryEnd(point: Point, modifiers: { duplicate: boolean }): void
+  primaryStart(
+    point: Point,
+    modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
+  ): void
+  primaryMove(
+    point: Point,
+    modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
+  ): void
+  primaryEnd(
+    point: Point,
+    modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
+  ): void
   pan(delta: Point): void
   zoom(point: Point, delta: number): void
   doubleClick(point: Point): void
@@ -55,6 +64,7 @@ export class InputController {
       this.callbacks.primaryStart(this.previousPoint, {
         additive: event.ctrlKey || event.metaKey,
         duplicate: event.shiftKey,
+        subtractive: event.altKey,
       })
     }
   }
@@ -69,7 +79,11 @@ export class InputController {
         y: point.y - this.previousPoint.y,
       })
     } else if (this.mode === 'primary') {
-      this.callbacks.primaryMove(point, { duplicate: event.shiftKey })
+      this.callbacks.primaryMove(point, {
+        additive: event.ctrlKey || event.metaKey,
+        duplicate: event.shiftKey,
+        subtractive: event.altKey,
+      })
     }
     this.previousPoint = point
   }
@@ -78,7 +92,11 @@ export class InputController {
     if (event.pointerId !== this.activePointer) return
     const point = this.getPoint(event)
     if (this.mode === 'primary') {
-      this.callbacks.primaryEnd(point, { duplicate: event.shiftKey })
+      this.callbacks.primaryEnd(point, {
+        additive: event.ctrlKey || event.metaKey,
+        duplicate: event.shiftKey,
+        subtractive: event.altKey,
+      })
     }
     this.mode = 'idle'
     this.activePointer = null

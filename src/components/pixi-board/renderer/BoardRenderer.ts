@@ -20,7 +20,8 @@ interface DragState {
 interface SelectionState {
   start: Point
   end: Point
-  additive: boolean
+  baseIds: string[]
+  mode: 'replace' | 'add' | 'subtract'
 }
 
 export class BoardRenderer {
@@ -115,7 +116,7 @@ export class BoardRenderer {
 
   private handlePrimaryStart(
     screenPoint: Point,
-    modifiers: { additive: boolean; duplicate: boolean },
+    modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
   ) {
     const point = this.stage.screenToWorld(screenPoint)
     const hit = this.stage.findNoteAt(point)
@@ -142,12 +143,21 @@ export class BoardRenderer {
     }
 
     if (this.editor?.activeId) this.events.editChange(null)
-    if (!modifiers.additive) this.setSelection([])
-    this.selection = { start: point, end: point, additive: modifiers.additive }
+    const baseIds = [...this.selectedIds]
+    const mode = modifiers.subtractive
+      ? 'subtract'
+      : modifiers.additive || modifiers.duplicate
+        ? 'add'
+        : 'replace'
+    if (mode === 'replace') this.setSelection([])
+    this.selection = { start: point, end: point, baseIds, mode }
     this.stage.selection.drawSelection(point, point)
   }
 
-  private handlePrimaryMove(screenPoint: Point, modifiers: { duplicate: boolean }) {
+  private handlePrimaryMove(
+    screenPoint: Point,
+    modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
+  ) {
     const point = this.stage.screenToWorld(screenPoint)
     if (this.drag) {
       if (this.drag.duplicate !== modifiers.duplicate) {
@@ -187,16 +197,22 @@ export class BoardRenderer {
       }
       this.stage.showHelperLines(snap.lines)
     } else if (this.selection) {
+      this.selection.mode = modifiers.subtractive
+        ? 'subtract'
+        : modifiers.additive || modifiers.duplicate
+          ? 'add'
+          : 'replace'
       this.selection.end = point
       this.stage.selection.drawSelection(this.selection.start, point)
       const hoveredIds = this.stage.selectInRect(this.selection.start, point)
-      this.stage.setSelected(
-        this.selection.additive ? [...new Set([...this.selectedIds, ...hoveredIds])] : hoveredIds,
-      )
+      this.stage.setSelected(this.applySelectionMode(hoveredIds))
     }
   }
 
-  private handlePrimaryEnd(screenPoint: Point, modifiers: { duplicate: boolean }) {
+  private handlePrimaryEnd(
+    screenPoint: Point,
+    modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
+  ) {
     if (this.drag) {
       this.handlePrimaryMove(screenPoint, modifiers)
       if (this.drag.moved && this.drag.preview.length > 0) {
@@ -214,12 +230,26 @@ export class BoardRenderer {
       return
     }
     if (this.selection) {
+      this.selection.mode = modifiers.subtractive
+        ? 'subtract'
+        : modifiers.additive || modifiers.duplicate
+          ? 'add'
+          : 'replace'
       this.selection.end = this.stage.screenToWorld(screenPoint)
       const ids = this.stage.selectInRect(this.selection.start, this.selection.end)
-      this.setSelection(this.selection.additive ? [...new Set([...this.selectedIds, ...ids])] : ids)
+      this.setSelection(this.applySelectionMode(ids))
       this.stage.selection.hide()
       this.selection = null
     }
+  }
+
+  private applySelectionMode(ids: string[]) {
+    if (!this.selection || this.selection.mode === 'replace') return ids
+    if (this.selection.mode === 'add') {
+      return [...new Set([...this.selection.baseIds, ...ids])]
+    }
+    const removed = new Set(ids)
+    return this.selection.baseIds.filter((id) => !removed.has(id))
   }
 
   private handleDoubleClick(screenPoint: Point) {
