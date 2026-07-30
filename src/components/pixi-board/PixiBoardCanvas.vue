@@ -110,7 +110,7 @@ defineExpose({
 
 <template>
   <div ref="host" class="pixi-board" @dragover.prevent @drop.prevent="handleDrop">
-    <p v-if="notes.length === 0" class="pixi-board__empty">
+    <p v-if="notes.length === 0 && stacks.length === 0" class="pixi-board__empty">
       Doppelklick auf die Fläche – und die erste Idee ist da.
     </p>
     <div class="pixi-board__zoom">
