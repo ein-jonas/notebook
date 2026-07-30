@@ -136,10 +136,11 @@ export const useBoardsStore = defineStore('boards', () => {
     if (!board || noteIds.length < 2) return
     const now = new Date().toISOString()
     const stackId = crypto.randomUUID()
+    const topNote = board.notes.find((note) => note.id === noteIds[0])
     board.containers.push({
       id: stackId,
       type: 'stack',
-      title: 'Stapel',
+      title: topNote?.title.trim() || 'Stapel',
       position,
       createdAt: now,
       updatedAt: now,
