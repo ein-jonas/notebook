@@ -1,5 +1,6 @@
 import { Application } from 'pixi.js'
 
+import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { PostIt } from '@/types/board'
 
 import { BoardStage } from './BoardStage'
@@ -103,7 +104,27 @@ export class BoardRenderer {
   }
 
   resetView() {
-    this.stage.setViewport({ x: 0, y: 0, scale: 1 })
+    if (this.notes.length === 0) {
+      this.stage.setViewport({ x: 0, y: 0, scale: 1 })
+      return
+    }
+
+    const padding = 64
+    const left = Math.min(...this.notes.map((note) => note.position.x))
+    const top = Math.min(...this.notes.map((note) => note.position.y))
+    const right = Math.max(...this.notes.map((note) => note.position.x + POST_IT_SIZE))
+    const bottom = Math.max(...this.notes.map((note) => note.position.y + POST_IT_SIZE))
+    const contentWidth = right - left
+    const contentHeight = bottom - top
+    const availableWidth = Math.max(1, this.host.clientWidth - padding * 2)
+    const availableHeight = Math.max(1, this.host.clientHeight - padding * 2)
+    const scale = Math.min(1, availableWidth / contentWidth, availableHeight / contentHeight)
+
+    this.stage.setViewport({
+      scale,
+      x: (this.host.clientWidth - contentWidth * scale) / 2 - left * scale,
+      y: (this.host.clientHeight - contentHeight * scale) / 2 - top * scale,
+    })
   }
 
   getPointerPosition(): Point {
