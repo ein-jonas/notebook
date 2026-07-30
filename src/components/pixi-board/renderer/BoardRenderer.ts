@@ -151,7 +151,8 @@ export class BoardRenderer {
           ? [...this.selectedIds, hit.noteId]
           : [hit.noteId]
       this.setSelection(ids)
-      const selected = new Set(ids)
+      const dragIds = this.withDescendants(ids)
+      const selected = new Set(dragIds)
       this.drag = {
         start: point,
         origins: new Map(
@@ -196,6 +197,7 @@ export class BoardRenderer {
       const delta = { x: point.x - this.drag.start.x, y: point.y - this.drag.start.y }
       if (!this.drag.moved && Math.abs(delta.x) + Math.abs(delta.y) > 2) {
         this.drag.moved = true
+        this.setSelection([...this.drag.origins.keys()])
         if (!this.drag.duplicate) this.stage.bringNotesToFront([...this.drag.origins.keys()])
       }
       const proposed = [...this.drag.origins].map(([id, origin]) => ({
@@ -373,6 +375,21 @@ export class BoardRenderer {
     }
 
     return moves
+  }
+
+  private withDescendants(noteIds: string[]) {
+    const expanded = new Set(noteIds)
+    let changed = true
+    while (changed) {
+      changed = false
+      this.notes.forEach((note) => {
+        if (note.parentId && expanded.has(note.parentId) && !expanded.has(note.id)) {
+          expanded.add(note.id)
+          changed = true
+        }
+      })
+    }
+    return this.notes.filter((note) => expanded.has(note.id)).map((note) => note.id)
   }
 
   private handleTextInput(value: string) {

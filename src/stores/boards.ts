@@ -145,13 +145,18 @@ export const useBoardsStore = defineStore('boards', () => {
     if (!board || copies.length === 0) return
     const now = new Date().toISOString()
     const sourceNotes = new Map(board.notes.map((note) => [note.id, note]))
+    const duplicateIds = new Map(copies.map(({ sourceId }) => [sourceId, crypto.randomUUID()]))
     const duplicated = copies.flatMap(({ sourceId, position }) => {
       const source = sourceNotes.get(sourceId)
       if (!source) return []
       return [
         {
           ...cloneNote(source),
-          id: crypto.randomUUID(),
+          id: duplicateIds.get(sourceId)!,
+          parentId:
+            source.parentId && duplicateIds.has(source.parentId)
+              ? duplicateIds.get(source.parentId)!
+              : source.parentId,
           position,
           createdAt: now,
           updatedAt: now,
@@ -186,9 +191,14 @@ export const useBoardsStore = defineStore('boards', () => {
           y: targetPosition.y - (minY + maxY) / 2,
         }
       : { x: 32, y: 32 }
+    const pastedIds = new Map(clipboard.value.map((note) => [note.id, crypto.randomUUID()]))
     const copies = clipboard.value.map((note) => ({
       ...cloneNote(note),
-      id: crypto.randomUUID(),
+      id: pastedIds.get(note.id)!,
+      parentId:
+        note.parentId && pastedIds.has(note.parentId)
+          ? pastedIds.get(note.parentId)!
+          : note.parentId,
       position: { x: note.position.x + offset.x, y: note.position.y + offset.y },
       createdAt: now,
       updatedAt: now,
