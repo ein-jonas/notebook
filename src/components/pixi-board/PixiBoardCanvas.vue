@@ -30,8 +30,10 @@ const emit = defineEmits<{
   stackMove: [stackId: string, position: Point]
   stackOpen: [stackId: string]
   imageSelect: [imageId: string | null]
-  imageMove: [imageId: string, position: Point]
-  imageResize: [imageId: string, size: { width: number; height: number }]
+  imageTransform: [
+    imageId: string,
+    transform: { position: Point; width: number; height: number; rotation: number },
+  ]
   toggleGrid: []
 }>()
 
@@ -90,8 +92,7 @@ onMounted(async () => {
     stackMove: (stackId, position) => emit('stackMove', stackId, position),
     stackOpen: (stackId) => emit('stackOpen', stackId),
     imageSelect: (imageId) => emit('imageSelect', imageId),
-    imageMove: (imageId, position) => emit('imageMove', imageId, position),
-    imageResize: (imageId, size) => emit('imageResize', imageId, size),
+    imageTransform: (imageId, transform) => emit('imageTransform', imageId, transform),
     noteAdd: (position) => emit('add', position),
     titleChange: (noteId, title) => emit('updateTitle', noteId, title),
     editChange: (noteId) => emit('editChange', noteId),

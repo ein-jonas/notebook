@@ -75,13 +75,19 @@ export const localBoardRepository: BoardRepository = {
         return {
           ...board,
           images: [
-            ...(Array.isArray(board.images) ? board.images : []),
+            ...(Array.isArray(board.images)
+              ? board.images.map((image) => ({
+                  ...image,
+                  rotation: Number.isFinite(image.rotation) ? image.rotation : 0,
+                }))
+              : []),
             ...legacyImageNotes.map((note) => ({
               id: note.id,
               imageDataUrl: (note as typeof note & { imageDataUrl: string }).imageDataUrl,
               position: note.position,
               width: 420,
               height: 236,
+              rotation: 0,
               createdAt: note.createdAt,
               updatedAt: note.updatedAt,
             })),

@@ -3,6 +3,7 @@ import { Application } from 'pixi.js'
 import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { BoardImage, PostIt } from '@/types/board'
 
+import type { ImageTransformHandle } from './BoardImageView'
 import { BoardStage } from './BoardStage'
 import { InputController } from './InputController'
 import { RenderLoop } from './RenderLoop'
@@ -35,13 +36,15 @@ interface StackDragState {
 
 interface ImageDragState {
   id: string
-  mode: 'move' | 'resize'
+  mode: 'move' | 'resize' | 'rotate'
+  handle: ImageTransformHandle | null
   start: Point
   origin: Point
   originalWidth: number
   originalHeight: number
-  previewPosition: Point
-  previewSize: { width: number; height: number }
+  originalRotation: number
+  rotationStartAngle: number
+  preview: { position: Point; width: number; height: number; rotation: number }
   moved: boolean
 }
 
@@ -197,8 +200,8 @@ export class BoardRenderer {
     modifiers: { additive: boolean; duplicate: boolean; subtractive: boolean },
   ) {
     const point = this.stage.screenToWorld(screenPoint)
-    const resizeHit = this.stage.findImageResizeHandleAt(point)
-    const imageHit = resizeHit ?? this.stage.findImageAt(point)
+    const transformHit = this.stage.findImageTransformHandleAt(point)
+    const imageHit = transformHit?.view ?? this.stage.findImageAt(point)
     if (imageHit) {
       const image = this.images.find((item) => item.id === imageHit.imageId)
       if (!image) return
@@ -206,13 +209,23 @@ export class BoardRenderer {
       this.events.imageSelect(image.id)
       this.imageDrag = {
         id: image.id,
-        mode: resizeHit ? 'resize' : 'move',
+        mode: transformHit?.handle === 'rotate' ? 'rotate' : transformHit ? 'resize' : 'move',
+        handle: transformHit?.handle ?? null,
         start: point,
         origin: { ...image.position },
         originalWidth: image.width,
         originalHeight: image.height,
-        previewPosition: { ...image.position },
-        previewSize: { width: image.width, height: image.height },
+        originalRotation: image.rotation,
+        rotationStartAngle: Math.atan2(
+          point.y - (image.position.y + image.height / 2),
+          point.x - (image.position.x + image.width / 2),
+        ),
+        preview: {
+          position: { ...image.position },
+          width: image.width,
+          height: image.height,
+          rotation: image.rotation,
+        },
         moved: false,
       }
       return
@@ -277,18 +290,37 @@ export class BoardRenderer {
       }
       if (Math.abs(delta.x) + Math.abs(delta.y) > 2) this.imageDrag.moved = true
       if (this.imageDrag.mode === 'move') {
-        this.imageDrag.previewPosition = {
-          x: this.imageDrag.origin.x + delta.x,
-          y: this.imageDrag.origin.y + delta.y,
+        this.imageDrag.preview = {
+          ...this.imageDrag.preview,
+          position: {
+            x: this.imageDrag.origin.x + delta.x,
+            y: this.imageDrag.origin.y + delta.y,
+          },
         }
-        this.stage.moveImage(this.imageDrag.id, this.imageDrag.previewPosition)
+      } else if (this.imageDrag.mode === 'rotate') {
+        const center = {
+          x: this.imageDrag.origin.x + this.imageDrag.originalWidth / 2,
+          y: this.imageDrag.origin.y + this.imageDrag.originalHeight / 2,
+        }
+        const angle = Math.atan2(point.y - center.y, point.x - center.x)
+        this.imageDrag.preview = {
+          ...this.imageDrag.preview,
+          rotation: this.imageDrag.originalRotation + angle - this.imageDrag.rotationStartAngle,
+        }
       } else {
-        const aspectRatio = this.imageDrag.originalWidth / this.imageDrag.originalHeight
-        const width = Math.max(80, this.imageDrag.originalWidth + delta.x)
-        const height = width / aspectRatio
-        this.imageDrag.previewSize = { width, height }
-        this.stage.resizeImage(this.imageDrag.id, width, height)
+        this.imageDrag.preview = this.calculateImageResize(
+          this.imageDrag,
+          delta,
+          !modifiers.duplicate,
+        )
       }
+      this.stage.transformImage(
+        this.imageDrag.id,
+        this.imageDrag.preview.position,
+        this.imageDrag.preview.width,
+        this.imageDrag.preview.height,
+        this.imageDrag.preview.rotation,
+      )
     } else if (this.drag) {
       if (this.drag.duplicate !== modifiers.duplicate) {
         this.drag.duplicate = modifiers.duplicate
@@ -358,11 +390,7 @@ export class BoardRenderer {
     if (this.imageDrag) {
       this.handlePrimaryMove(screenPoint, modifiers)
       if (this.imageDrag.moved) {
-        if (this.imageDrag.mode === 'move') {
-          this.events.imageMove(this.imageDrag.id, this.imageDrag.previewPosition)
-        } else {
-          this.events.imageResize(this.imageDrag.id, this.imageDrag.previewSize)
-        }
+        this.events.imageTransform(this.imageDrag.id, this.imageDrag.preview)
       }
       this.imageDrag = null
       return
@@ -420,6 +448,76 @@ export class BoardRenderer {
     }
     const removed = new Set(ids)
     return this.selection.baseIds.filter((id) => !removed.has(id))
+  }
+
+  private calculateImageResize(
+    drag: ImageDragState,
+    worldDelta: Point,
+    preserveAspectRatio: boolean,
+  ) {
+    const handle = drag.handle
+    if (!handle || handle === 'rotate') return drag.preview
+    const cosine = Math.cos(-drag.originalRotation)
+    const sine = Math.sin(-drag.originalRotation)
+    const delta = {
+      x: worldDelta.x * cosine - worldDelta.y * sine,
+      y: worldDelta.x * sine + worldDelta.y * cosine,
+    }
+    const west = handle.includes('w')
+    const east = handle.includes('e')
+    const north = handle.includes('n')
+    const south = handle.includes('s')
+    const horizontal = west || east
+    const vertical = north || south
+    const directionX = west ? -1 : 1
+    const directionY = north ? -1 : 1
+    let width = horizontal
+      ? Math.max(40, drag.originalWidth + directionX * delta.x)
+      : drag.originalWidth
+    let height = vertical
+      ? Math.max(40, drag.originalHeight + directionY * delta.y)
+      : drag.originalHeight
+
+    if (preserveAspectRatio) {
+      const ratio = drag.originalWidth / drag.originalHeight
+      if (horizontal && vertical) {
+        const widthScale = width / drag.originalWidth
+        const heightScale = height / drag.originalHeight
+        if (Math.abs(widthScale - 1) >= Math.abs(heightScale - 1)) {
+          height = Math.max(40, width / ratio)
+        } else {
+          width = Math.max(40, height * ratio)
+        }
+      } else if (horizontal) {
+        height = Math.max(40, width / ratio)
+      } else if (vertical) {
+        width = Math.max(40, height * ratio)
+      }
+    }
+
+    const localCenterShift = {
+      x: horizontal ? (directionX * (width - drag.originalWidth)) / 2 : 0,
+      y: vertical ? (directionY * (height - drag.originalHeight)) / 2 : 0,
+    }
+    const rotateCosine = Math.cos(drag.originalRotation)
+    const rotateSine = Math.sin(drag.originalRotation)
+    const centerShift = {
+      x: localCenterShift.x * rotateCosine - localCenterShift.y * rotateSine,
+      y: localCenterShift.x * rotateSine + localCenterShift.y * rotateCosine,
+    }
+    const originalCenter = {
+      x: drag.origin.x + drag.originalWidth / 2,
+      y: drag.origin.y + drag.originalHeight / 2,
+    }
+    return {
+      position: {
+        x: originalCenter.x + centerShift.x - width / 2,
+        y: originalCenter.y + centerShift.y - height / 2,
+      },
+      width,
+      height,
+      rotation: drag.originalRotation,
+    }
   }
 
   private handleDoubleClick(screenPoint: Point) {

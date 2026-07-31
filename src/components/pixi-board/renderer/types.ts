@@ -32,8 +32,10 @@ export interface RendererEvents {
   stackMove(stackId: string, position: Point): void
   stackOpen(stackId: string): void
   imageSelect(imageId: string | null): void
-  imageMove(imageId: string, position: Point): void
-  imageResize(imageId: string, size: { width: number; height: number }): void
+  imageTransform(
+    imageId: string,
+    transform: { position: Point; width: number; height: number; rotation: number },
+  ): void
   noteAdd(position: Point): void
   titleChange(noteId: string, title: string): void
   editChange(noteId: string | null): void

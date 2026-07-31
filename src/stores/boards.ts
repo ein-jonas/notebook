@@ -119,6 +119,7 @@ export const useBoardsStore = defineStore('boards', () => {
       position,
       width: size.width,
       height: size.height,
+      rotation: 0,
       createdAt: now,
       updatedAt: now,
     }
@@ -133,7 +134,7 @@ export const useBoardsStore = defineStore('boards', () => {
   function updateImage(
     boardId: string,
     imageId: string,
-    patch: Partial<Pick<BoardImage, 'position' | 'width' | 'height'>>,
+    patch: Partial<Pick<BoardImage, 'position' | 'width' | 'height' | 'rotation'>>,
   ) {
     const board = getBoard.value(boardId)
     const image = board?.images.find((item) => item.id === imageId)

@@ -3,7 +3,7 @@ import { Container } from 'pixi.js'
 import { POST_IT_SIZE } from '@/constants/boardLayout'
 import type { BoardImage, PostIt } from '@/types/board'
 
-import { BoardImageView } from './BoardImageView'
+import { BoardImageView, type ImageTransformHandle } from './BoardImageView'
 import { GridLayer } from './GridLayer'
 import { HelperLines } from './HelperLines'
 import { PostItView } from './PostItView'
@@ -148,9 +148,12 @@ export class BoardStage {
     return ordered.find((view) => view.containsPoint(point)) ?? null
   }
 
-  findImageResizeHandleAt(point: Point) {
+  findImageTransformHandleAt(
+    point: Point,
+  ): { view: BoardImageView; handle: ImageTransformHandle } | null {
     const view = this.selectedImageId ? this.imageViews.get(this.selectedImageId) : null
-    return view?.containsResizeHandle(point) ? view : null
+    const handle = view?.findTransformHandle(point)
+    return view && handle ? { view, handle } : null
   }
 
   findStackAt(point: Point) {
@@ -184,8 +187,14 @@ export class BoardStage {
     this.imageViews.get(imageId)?.position.set(position.x, position.y)
   }
 
-  resizeImage(imageId: string, width: number, height: number) {
-    this.imageViews.get(imageId)?.setPreviewSize(width, height)
+  transformImage(
+    imageId: string,
+    position: Point,
+    width: number,
+    height: number,
+    rotation: number,
+  ) {
+    this.imageViews.get(imageId)?.setPreview(position, width, height, rotation)
   }
 
   moveStack(stackId: string, position: Point) {

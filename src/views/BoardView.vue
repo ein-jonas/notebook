@@ -330,13 +330,8 @@ onBeforeUnmount(() => {
           }
         "
         @image-select="boardsStore.selectImage"
-        @image-move="(imageId, position) => boardsStore.updateImage(boardId, imageId, { position })"
-        @image-resize="
-          (imageId, size) =>
-            boardsStore.updateImage(boardId, imageId, {
-              width: size.width,
-              height: size.height,
-            })
+        @image-transform="
+          (imageId, transform) => boardsStore.updateImage(boardId, imageId, transform)
         "
         @move="handleRendererMove"
         @duplicate="handleRendererDuplicate"

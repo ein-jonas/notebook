@@ -37,6 +37,7 @@ export interface BoardImage {
   position: { x: number; y: number }
   width: number
   height: number
+  rotation: number
   createdAt: string
   updatedAt: string
 }
