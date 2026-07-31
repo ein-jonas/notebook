@@ -113,11 +113,24 @@ export class InputController {
       return
     }
 
-    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
-    const pageUnit = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? this.canvas.clientHeight : unit
+    const isDiscreteMouseWheel =
+      event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL ||
+      (Math.abs(event.deltaX) < 0.01 && Math.abs(event.deltaY) >= 40)
+
+    if (isDiscreteMouseWheel) {
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 32
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? 240
+            : 1
+      this.callbacks.zoom(this.getPoint(event), event.deltaY * unit)
+      return
+    }
+
     this.callbacks.pan({
-      x: -event.deltaX * pageUnit,
-      y: -event.deltaY * pageUnit,
+      x: -event.deltaX,
+      y: -event.deltaY,
     })
   }
 
