@@ -21,8 +21,8 @@ interface InputCallbacks {
 }
 
 export class InputController {
-  private activePointer: number | null = null
-  private mode: 'idle' | 'primary' | 'pan' = 'idle'
+  private mouseMode: 'idle' | 'primary' | 'pan' = 'idle'
+  private activeTouch: number | null = null
   private previousPoint: Point = { x: 0, y: 0 }
 
   constructor(
@@ -30,37 +30,40 @@ export class InputController {
     private readonly callbacks: InputCallbacks,
   ) {
     canvas.tabIndex = 0
-    canvas.addEventListener('pointerdown', this.handlePointerDown)
-    canvas.addEventListener('pointermove', this.handlePointerMove)
-    canvas.addEventListener('pointerup', this.handlePointerUp)
-    canvas.addEventListener('pointercancel', this.handlePointerUp)
+    canvas.addEventListener('mousedown', this.handleMouseDown)
+    canvas.addEventListener('mousemove', this.handleMouseHover)
+    canvas.addEventListener('touchstart', this.handleTouchStart)
+    canvas.addEventListener('touchmove', this.handleTouchMove)
+    canvas.addEventListener('touchend', this.handleTouchEnd)
+    canvas.addEventListener('touchcancel', this.handleTouchCancel)
     canvas.addEventListener('wheel', this.handleWheel, { passive: false })
     canvas.addEventListener('dblclick', this.handleDoubleClick)
     canvas.addEventListener('contextmenu', this.preventContextMenu)
     canvas.addEventListener('keydown', this.handleKeyDown)
   }
 
-  private getPoint(event: MouseEvent | PointerEvent | WheelEvent): Point {
+  private getPoint(event: MouseEvent | WheelEvent | Touch): Point {
     const bounds = this.canvas.getBoundingClientRect()
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
   }
 
-  private handlePointerDown = (event: PointerEvent) => {
-    if (this.activePointer !== null) return
+  private handleMouseDown = (event: MouseEvent) => {
+    if (this.mouseMode !== 'idle') return
     this.canvas.focus({ preventScroll: true })
-    this.activePointer = event.pointerId
     this.previousPoint = this.getPoint(event)
     this.callbacks.pointerPosition(this.previousPoint)
-    this.canvas.setPointerCapture(event.pointerId)
+
+    window.addEventListener('mousemove', this.handleMouseMove)
+    window.addEventListener('mouseup', this.handleMouseUp)
 
     if (event.button === 2) {
-      this.mode = 'pan'
+      this.mouseMode = 'pan'
       this.canvas.style.cursor = 'grabbing'
       return
     }
 
     if (event.button === 0) {
-      this.mode = 'primary'
+      this.mouseMode = 'primary'
       this.callbacks.primaryStart(this.previousPoint, {
         additive: event.ctrlKey || event.metaKey,
         duplicate: event.shiftKey,
@@ -69,16 +72,15 @@ export class InputController {
     }
   }
 
-  private handlePointerMove = (event: PointerEvent) => {
+  private handleMouseMove = (event: MouseEvent) => {
     const point = this.getPoint(event)
     this.callbacks.pointerPosition(point)
-    if (event.pointerId !== this.activePointer) return
-    if (this.mode === 'pan') {
+    if (this.mouseMode === 'pan') {
       this.callbacks.pan({
         x: point.x - this.previousPoint.x,
         y: point.y - this.previousPoint.y,
       })
-    } else if (this.mode === 'primary') {
+    } else if (this.mouseMode === 'primary') {
       this.callbacks.primaryMove(point, {
         additive: event.ctrlKey || event.metaKey,
         duplicate: event.shiftKey,
@@ -88,22 +90,88 @@ export class InputController {
     this.previousPoint = point
   }
 
-  private handlePointerUp = (event: PointerEvent) => {
-    if (event.pointerId !== this.activePointer) return
+  private handleMouseHover = (event: MouseEvent) => {
+    if (this.mouseMode === 'idle') this.callbacks.pointerPosition(this.getPoint(event))
+  }
+
+  private handleMouseUp = (event: MouseEvent) => {
     const point = this.getPoint(event)
-    if (this.mode === 'primary') {
+    if (this.mouseMode === 'primary') {
       this.callbacks.primaryEnd(point, {
         additive: event.ctrlKey || event.metaKey,
         duplicate: event.shiftKey,
         subtractive: event.altKey,
       })
     }
-    this.mode = 'idle'
-    this.activePointer = null
+    this.mouseMode = 'idle'
     this.canvas.style.cursor = 'default'
-    if (this.canvas.hasPointerCapture(event.pointerId)) {
-      this.canvas.releasePointerCapture(event.pointerId)
+    window.removeEventListener('mousemove', this.handleMouseMove)
+    window.removeEventListener('mouseup', this.handleMouseUp)
+  }
+
+  private handleTouchStart = (event: TouchEvent) => {
+    if (this.activeTouch !== null || event.changedTouches.length === 0) return
+    event.preventDefault()
+    const touch = event.changedTouches[0]
+    this.activeTouch = touch.identifier
+    this.previousPoint = this.getPoint(touch)
+    this.callbacks.pointerPosition(this.previousPoint)
+    this.callbacks.primaryStart(this.previousPoint, {
+      additive: false,
+      duplicate: false,
+      subtractive: false,
+    })
+  }
+
+  private handleTouchMove = (event: TouchEvent) => {
+    const touch = this.getActiveTouch(event.touches)
+    if (!touch) return
+    event.preventDefault()
+    const point = this.getPoint(touch)
+    this.callbacks.pointerPosition(point)
+    this.callbacks.primaryMove(point, {
+      additive: false,
+      duplicate: false,
+      subtractive: false,
+    })
+    this.previousPoint = point
+  }
+
+  private handleTouchEnd = (event: TouchEvent) => {
+    const touch = this.getActiveTouch(event.changedTouches)
+    if (!touch) return
+    event.preventDefault()
+    const point = this.getPoint(touch)
+    this.callbacks.pointerPosition(point)
+    this.callbacks.primaryEnd(point, {
+      additive: false,
+      duplicate: false,
+      subtractive: false,
+    })
+    this.activeTouch = null
+  }
+
+  private handleTouchCancel = (event: TouchEvent) => {
+    const touch = this.getActiveTouch(event.changedTouches)
+    if (!touch) return
+    event.preventDefault()
+    const point = this.getPoint(touch)
+    this.callbacks.pointerPosition(point)
+    this.callbacks.primaryEnd(point, {
+      additive: false,
+      duplicate: false,
+      subtractive: false,
+    })
+    this.activeTouch = null
+  }
+
+  private getActiveTouch(touches: TouchList): Touch | null {
+    if (this.activeTouch === null) return null
+    for (let index = 0; index < touches.length; index += 1) {
+      const touch = touches[index]
+      if (touch.identifier === this.activeTouch) return touch
     }
+    return null
   }
 
   private handleWheel = (event: WheelEvent) => {
@@ -148,10 +216,14 @@ export class InputController {
   private preventContextMenu = (event: MouseEvent) => event.preventDefault()
 
   destroy() {
-    this.canvas.removeEventListener('pointerdown', this.handlePointerDown)
-    this.canvas.removeEventListener('pointermove', this.handlePointerMove)
-    this.canvas.removeEventListener('pointerup', this.handlePointerUp)
-    this.canvas.removeEventListener('pointercancel', this.handlePointerUp)
+    this.canvas.removeEventListener('mousedown', this.handleMouseDown)
+    this.canvas.removeEventListener('mousemove', this.handleMouseHover)
+    window.removeEventListener('mousemove', this.handleMouseMove)
+    window.removeEventListener('mouseup', this.handleMouseUp)
+    this.canvas.removeEventListener('touchstart', this.handleTouchStart)
+    this.canvas.removeEventListener('touchmove', this.handleTouchMove)
+    this.canvas.removeEventListener('touchend', this.handleTouchEnd)
+    this.canvas.removeEventListener('touchcancel', this.handleTouchCancel)
     this.canvas.removeEventListener('wheel', this.handleWheel)
     this.canvas.removeEventListener('dblclick', this.handleDoubleClick)
     this.canvas.removeEventListener('contextmenu', this.preventContextMenu)
