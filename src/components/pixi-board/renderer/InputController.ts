@@ -1,5 +1,10 @@
 import type { Point } from './types'
 
+const WHEEL_SESSION_TIMEOUT_MS = 500
+const TOUCHPAD_DELTA_THRESHOLD = 7
+
+type WheelInput = 'touchpad' | 'mouse-wheel'
+
 interface InputCallbacks {
   pointerPosition(point: Point): void
   primaryStart(
@@ -24,6 +29,8 @@ export class InputController {
   private mouseMode: 'idle' | 'primary' | 'pan' = 'idle'
   private activeTouch: number | null = null
   private previousPoint: Point = { x: 0, y: 0 }
+  private wheelInput: WheelInput | null = null
+  private lastWheelEventAt = Number.NEGATIVE_INFINITY
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -176,16 +183,20 @@ export class InputController {
 
   private handleWheel = (event: WheelEvent) => {
     event.preventDefault()
+
+    const startsNewSession = event.timeStamp - this.lastWheelEventAt >= WHEEL_SESSION_TIMEOUT_MS
+    if (startsNewSession || this.wheelInput === null) {
+      const initialDelta = Math.max(Math.abs(event.deltaX), Math.abs(event.deltaY))
+      this.wheelInput = initialDelta < TOUCHPAD_DELTA_THRESHOLD ? 'touchpad' : 'mouse-wheel'
+    }
+    this.lastWheelEventAt = event.timeStamp
+
     if (event.ctrlKey) {
       this.callbacks.zoom(this.getPoint(event), event.deltaY * 4)
       return
     }
 
-    const isDiscreteMouseWheel =
-      event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL ||
-      (Math.abs(event.deltaX) < 0.01 && Math.abs(event.deltaY) >= 40)
-
-    if (isDiscreteMouseWheel) {
+    if (this.wheelInput === 'mouse-wheel') {
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
           ? 32
