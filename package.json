@@ -12,6 +12,9 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@inrupt/solid-client": "^3.0.0",
+    "@inrupt/solid-client-authn-browser": "^5.0.0",
+    "@privatedatapod/vault-sdk": "^0.2.2",
     "@tiptap/starter-kit": "^3.4.1",
     "@tiptap/vue-3": "^3.4.1",
     "pinia": "^3.0.3",
