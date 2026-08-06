@@ -19,6 +19,11 @@ export const router = createRouter({
       component: () => import('@/views/QuickAddView.vue'),
     },
     {
+      path: '/datahort',
+      name: 'datahort',
+      component: () => import('@/views/DatahortView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },

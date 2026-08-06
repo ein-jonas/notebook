@@ -22,6 +22,9 @@ function createBoard() {
         <p>Erstelle Boards, sammle Ideen und bringe sie frei in Form.</p>
       </div>
       <div class="boards-header__actions">
+        <BaseButton variant="secondary" @click="router.push({ name: 'datahort' })">
+          ⚙ Datahort
+        </BaseButton>
         <BaseButton variant="secondary" @click="router.push({ name: 'quick-add' })">
           ＋ Quick Add
         </BaseButton>
