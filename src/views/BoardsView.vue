@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 import { useBoardsStore } from '@/stores/boards'
+import { useDatahortStore } from '@/stores/datahort'
 
 const router = useRouter()
 const boardsStore = useBoardsStore()
+const datahort = useDatahortStore()
+
+onMounted(() => datahort.checkConnection())
 
 function createBoard() {
   const board = boardsStore.createBoard()
@@ -22,9 +27,27 @@ function createBoard() {
         <p>Erstelle Boards, sammle Ideen und bringe sie frei in Form.</p>
       </div>
       <div class="boards-header__actions">
-        <BaseButton variant="secondary" @click="router.push({ name: 'datahort' })">
-          ⚙ Datahort
-        </BaseButton>
+        <div class="datahort-action">
+          <BaseButton variant="secondary" @click="router.push({ name: 'datahort' })">
+            ⚙ Datahort
+          </BaseButton>
+          <span
+            class="connection-status"
+            :class="`connection-status--${datahort.status}`"
+            role="status"
+          >
+            <span class="connection-status__dot"></span>
+            {{
+              datahort.status === 'connected'
+                ? 'Verbunden'
+                : datahort.status === 'connecting'
+                  ? 'Prüfe …'
+                  : datahort.status === 'error'
+                    ? 'Nicht erreichbar'
+                    : 'Nicht eingerichtet'
+            }}
+          </span>
+        </div>
         <BaseButton variant="secondary" @click="router.push({ name: 'quick-add' })">
           ＋ Quick Add
         </BaseButton>
@@ -78,7 +101,43 @@ function createBoard() {
 
 .boards-header__actions {
   display: flex;
+  align-items: flex-start;
   gap: 10px;
+}
+
+.datahort-action {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.connection-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #aaa393;
+}
+
+.connection-status--connected .connection-status__dot {
+  background: #4d9a5d;
+}
+
+.connection-status--error .connection-status__dot {
+  background: #b94b4b;
+}
+
+.connection-status--connecting .connection-status__dot {
+  background: #c58a35;
 }
 
 .brand {
@@ -186,6 +245,11 @@ p {
   .boards-header__actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .datahort-action {
+    align-items: stretch;
+    justify-items: stretch;
   }
 }
 </style>

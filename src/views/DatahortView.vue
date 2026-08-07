@@ -15,13 +15,19 @@ const datahort = useDatahortStore()
       <span class="eyebrow">DATAHORT</span>
       <h1>Deinen Datahort verbinden</h1>
       <p class="intro">
-        Gib die Adresse deines Datahorts und deinen Namen ein. Pinboard richtet beim Verbinden
-        automatisch die Collection für deine Boards ein.
+        Gib die Adresse deines Datahorts und deinen Namen ein. Notebook prüft die Verbindung und
+        richtet seine App beim ersten Verbinden automatisch ein.
       </p>
 
       <div v-if="datahort.connected" class="session session--active" role="status">
         <span>Verbunden</span>
-        <strong>Die Collection „boards“ ist bereit.</strong>
+        <strong>
+          {{
+            datahort.appCreated
+              ? 'Die App „notebook“ wurde angelegt.'
+              : 'Die App „notebook“ ist vorhanden.'
+          }}
+        </strong>
       </div>
 
       <form class="config" @submit.prevent="datahort.connect">
@@ -62,9 +68,9 @@ const datahort = useDatahortStore()
       <aside class="details">
         <strong>Was wird eingerichtet?</strong>
         <p>
-          Pinboard meldet sich als App „pinboard“ an und erstellt, falls nötig, die Collection
-          „boards“. Dein Name wird im Header <code>X-Datahort-User</code> gesendet; der Header
-          <code>X-Datahort-App</code> ist fest auf „pinboard“ gesetzt.
+          Notebook prüft zuerst die Verbindung. Danach sucht es nach der App mit dem Slug
+          <code>notebook</code> und legt sie nur an, wenn sie noch nicht existiert. Dein Name wird
+          dabei als <code>X-Datahort-User</code> gesendet.
         </p>
       </aside>
     </section>

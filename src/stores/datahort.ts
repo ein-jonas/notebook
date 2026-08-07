@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import { connectDatahort } from '@/services/datahortService'
+import { connectDatahort, createAppOnDatahort } from '@/services/datahortService'
 
 const CONFIG_KEY = 'pinboard.datahort.config.v1'
 
@@ -22,31 +22,70 @@ function loadConfig(): DatahortConfig {
 export const useDatahortStore = defineStore('datahort', () => {
   const config = ref(loadConfig())
   const connecting = ref(false)
-  const connected = ref(false)
+  const status = ref<'not-configured' | 'connecting' | 'connected' | 'error'>('not-configured')
+  const appCreated = ref(false)
   const error = ref('')
+  const connected = computed(() => status.value === 'connected')
+  const configured = computed(() => Boolean(config.value.url && config.value.userName))
+
+  function normalizeConfig() {
+    config.value.url = config.value.url.trim().replace(/\/+$/, '')
+    config.value.userName = config.value.userName.trim()
+  }
+
+  function connectionFailed(cause: unknown) {
+    status.value = 'error'
+    error.value =
+      cause instanceof TypeError
+        ? 'Datahort ist nicht erreichbar oder erlaubt keine Browser-Anfragen von Notebook.'
+        : cause instanceof Error
+          ? cause.message
+          : 'Die Verbindung ist fehlgeschlagen.'
+  }
 
   async function connect() {
     connecting.value = true
-    connected.value = false
+    status.value = 'connecting'
     error.value = ''
 
     try {
-      config.value.url = config.value.url.trim().replace(/\/+$/, '')
-      config.value.userName = config.value.userName.trim()
+      normalizeConfig()
       await connectDatahort(config.value.url, config.value.userName)
+      const connection = await createAppOnDatahort(config.value.url, config.value.userName)
       localStorage.setItem(CONFIG_KEY, JSON.stringify(config.value))
-      connected.value = true
+      appCreated.value = connection.appCreated
+      status.value = 'connected'
     } catch (cause) {
-      error.value =
-        cause instanceof TypeError
-          ? 'Datahort ist nicht erreichbar oder erlaubt keine Browser-Anfragen von Pinboard.'
-          : cause instanceof Error
-            ? cause.message
-            : 'Die Verbindung ist fehlgeschlagen.'
+      connectionFailed(cause)
     } finally {
       connecting.value = false
     }
   }
 
-  return { config, connect, connected, connecting, error }
+  async function checkConnection() {
+    if (!configured.value || connecting.value || connected.value) return
+    connecting.value = true
+    status.value = 'connecting'
+    error.value = ''
+    try {
+      await connectDatahort(config.value.url, config.value.userName)
+      status.value = 'connected'
+    } catch (cause) {
+      connectionFailed(cause)
+    } finally {
+      connecting.value = false
+    }
+  }
+
+  return {
+    appCreated,
+    checkConnection,
+    config,
+    configured,
+    connect,
+    connected,
+    connecting,
+    error,
+    status,
+  }
 })

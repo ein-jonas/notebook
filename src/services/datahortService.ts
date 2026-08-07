@@ -1,67 +1,34 @@
-const APP_SLUG = 'pinboard'
-const APP_NAME = 'Pinboard'
-const COLLECTION_NAME = 'boards'
+import { createAppApiV1AppsPost, listAppsApiV1AppsGet } from '@/generated/api/apps/apps'
+import { healthApiV1HealthGet } from '@/generated/api/system/system'
+import { configureDatahortClient } from '@/helpers/orvalFetch'
 
-interface DatahortApp {
-  id: string
-}
-
-interface DatahortCollection {
-  name: string
-}
+const APP_SLUG = 'notebook'
+const APP_NAME = 'Notebook'
 
 export interface DatahortConnection {
   appId: string
-  collectionName: string
+  appCreated: boolean
 }
 
-function apiBaseUrl(datahortUrl: string) {
-  const normalizedUrl = datahortUrl.trim().replace(/\/+$/, '')
-  return normalizedUrl.endsWith('/api/v1') ? normalizedUrl : `${normalizedUrl}/api/v1`
+function configure(datahortUrl: string, userName: string) {
+  configureDatahortClient(datahortUrl, userName)
 }
 
-async function errorMessage(response: Response) {
-  try {
-    const payload = (await response.json()) as { detail?: string }
-    if (payload.detail) return payload.detail
-  } catch {
-    // The status below is enough when Datahort did not return JSON.
-  }
-  return `${response.status} ${response.statusText}`
+export async function connectDatahort(datahortUrl: string, userName: string) {
+  configure(datahortUrl, userName)
+  await healthApiV1HealthGet()
 }
 
-export async function connectDatahort(
+export async function createAppOnDatahort(
   datahortUrl: string,
   userName: string,
 ): Promise<DatahortConnection> {
-  const baseUrl = apiBaseUrl(datahortUrl)
-  const headers = new Headers({
-    'Content-Type': 'application/json',
-    'X-Datahort-User': userName.trim(),
-    'X-Datahort-App': APP_SLUG,
-  })
+  configure(datahortUrl, userName)
+  const apps = await listAppsApiV1AppsGet()
+  const existingApp = apps.find((app) => app.slug === APP_SLUG)
 
-  async function request<ResponseType>(path: string, init: RequestInit = {}) {
-    const response = await fetch(`${baseUrl}${path}`, { ...init, headers })
-    if (!response.ok) throw new Error(await errorMessage(response))
-    return (await response.json()) as ResponseType
-  }
+  if (existingApp) return { appId: existingApp.id, appCreated: false }
 
-  const apps = await request<DatahortApp[]>('/apps')
-  const app =
-    apps[0] ??
-    (await request<DatahortApp>('/apps', {
-      method: 'POST',
-      body: JSON.stringify({ slug: APP_SLUG, name: APP_NAME }),
-    }))
-
-  const collections = await request<DatahortCollection[]>(`/apps/${app.id}/collections`)
-  if (!collections.some((collection) => collection.name === COLLECTION_NAME)) {
-    await request<DatahortCollection>(`/apps/${app.id}/collections`, {
-      method: 'POST',
-      body: JSON.stringify({ name: COLLECTION_NAME }),
-    })
-  }
-
-  return { appId: app.id, collectionName: COLLECTION_NAME }
+  const app = await createAppApiV1AppsPost({ slug: APP_SLUG, name: APP_NAME })
+  return { appId: app.id, appCreated: true }
 }
