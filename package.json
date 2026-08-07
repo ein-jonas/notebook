@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "api:generate": "orval --config orval.config.ts",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
@@ -12,6 +13,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@tanstack/vue-query": "^5.101.4",
     "@tiptap/starter-kit": "^3.4.1",
     "@tiptap/vue-3": "^3.4.1",
     "pinia": "^3.0.3",
@@ -27,6 +29,7 @@
     "@vue/eslint-config-typescript": "^14.6.0",
     "eslint": "^9.32.0",
     "eslint-plugin-vue": "^10.3.0",
+    "orval": "^7.13.2",
     "prettier": "^3.6.2",
     "typescript": "~6.0.2",
     "vite": "^8.1.1",
