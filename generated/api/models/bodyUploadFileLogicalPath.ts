@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type BodyUploadFileApiV1AppsAppIdFilesPostLogicalPath = string | null
+export type BodyUploadFileLogicalPath = string | null

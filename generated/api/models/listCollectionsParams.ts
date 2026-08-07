@@ -6,4 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type BodyUploadFileApiV1AppsAppIdFilesPostRecordId = string | null
+export type ListCollectionsParams = {
+  type?: string | null
+}

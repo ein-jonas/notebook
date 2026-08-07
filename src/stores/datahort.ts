@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { connectDatahort, createAppOnDatahort } from '@/services/datahortService'
+import { useDatahortService } from '@/services/datahortService'
 
 const CONFIG_KEY = 'pinboard.datahort.config.v1'
 
@@ -20,6 +20,7 @@ function loadConfig(): DatahortConfig {
 }
 
 export const useDatahortStore = defineStore('datahort', () => {
+  const { connectDatahort, createAppOnDatahort } = useDatahortService()
   const config = ref(loadConfig())
   const connecting = ref(false)
   const status = ref<'not-configured' | 'connecting' | 'connected' | 'error'>('not-configured')

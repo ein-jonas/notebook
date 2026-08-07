@@ -10,8 +10,8 @@ export default defineConfig({
       clean: true,
       client: 'vue-query',
       httpClient: 'fetch',
-      target: 'src/generated/api/datahort.ts',
-      schemas: 'src/generated/api/models',
+      target: 'generated/api/datahort.ts',
+      schemas: 'generated/api/models',
       override: {
         mutator: {
           path: './src/helpers/orvalFetch.ts',

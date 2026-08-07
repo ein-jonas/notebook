@@ -4,7 +4,7 @@ import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescri
 import pluginVue from 'eslint-plugin-vue'
 
 export default defineConfigWithVueTs(
-  { ignores: ['dist/**', 'node_modules/**', 'src/generated/**'] },
+  { ignores: ['dist/**', 'generated/**', 'node_modules/**'] },
   eslint.configs.recommended,
   pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,

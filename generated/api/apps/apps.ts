@@ -23,22 +23,19 @@ import type { MaybeRef } from 'vue'
 
 import type { AppCreate, AppRead, AppUpdate, HTTPValidationError } from '.././models'
 
-import { orvalFetch } from '../../../helpers/orvalFetch'
+import { orvalFetch } from '../../../src/helpers/orvalFetch'
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
 /**
  * @summary Create App
  */
-export const getCreateAppApiV1AppsPostUrl = () => {
+export const getCreateAppUrl = () => {
   return `/api/v1/apps`
 }
 
-export const createAppApiV1AppsPost = async (
-  appCreate: AppCreate,
-  options?: RequestInit,
-): Promise<AppRead> => {
-  return orvalFetch<AppRead>(getCreateAppApiV1AppsPostUrl(), {
+export const createApp = async (appCreate: AppCreate, options?: RequestInit): Promise<AppRead> => {
+  return orvalFetch<AppRead>(getCreateAppUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -46,55 +43,52 @@ export const createAppApiV1AppsPost = async (
   })
 }
 
-export const getCreateAppApiV1AppsPostMutationOptions = <
+export const getCreateAppMutationOptions = <
   TError = HTTPValidationError,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createAppApiV1AppsPost>>,
+    Awaited<ReturnType<typeof createApp>>,
     TError,
     { data: AppCreate },
     TContext
   >
   request?: SecondParameter<typeof orvalFetch>
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof createAppApiV1AppsPost>>,
+  Awaited<ReturnType<typeof createApp>>,
   TError,
   { data: AppCreate },
   TContext
 > => {
-  const mutationKey = ['createAppApiV1AppsPost']
+  const mutationKey = ['createApp']
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
     : { mutation: { mutationKey }, request: undefined }
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createAppApiV1AppsPost>>,
-    { data: AppCreate }
-  > = (props) => {
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof createApp>>, { data: AppCreate }> = (
+    props,
+  ) => {
     const { data } = props ?? {}
 
-    return createAppApiV1AppsPost(data, requestOptions)
+    return createApp(data, requestOptions)
   }
 
   return { mutationFn, ...mutationOptions }
 }
 
-export type CreateAppApiV1AppsPostMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createAppApiV1AppsPost>>
->
-export type CreateAppApiV1AppsPostMutationBody = AppCreate
-export type CreateAppApiV1AppsPostMutationError = HTTPValidationError
+export type CreateAppMutationResult = NonNullable<Awaited<ReturnType<typeof createApp>>>
+export type CreateAppMutationBody = AppCreate
+export type CreateAppMutationError = HTTPValidationError
 
 /**
  * @summary Create App
  */
-export const useCreateAppApiV1AppsPost = <TError = HTTPValidationError, TContext = unknown>(
+export const useCreateApp = <TError = HTTPValidationError, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof createAppApiV1AppsPost>>,
+      Awaited<ReturnType<typeof createApp>>,
       TError,
       { data: AppCreate },
       TContext
@@ -103,76 +97,72 @@ export const useCreateAppApiV1AppsPost = <TError = HTTPValidationError, TContext
   },
   queryClient?: QueryClient,
 ): UseMutationReturnType<
-  Awaited<ReturnType<typeof createAppApiV1AppsPost>>,
+  Awaited<ReturnType<typeof createApp>>,
   TError,
   { data: AppCreate },
   TContext
 > => {
-  const mutationOptions = getCreateAppApiV1AppsPostMutationOptions(options)
+  const mutationOptions = getCreateAppMutationOptions(options)
 
   return useMutation(mutationOptions, queryClient)
 }
 /**
  * @summary List Apps
  */
-export const getListAppsApiV1AppsGetUrl = () => {
+export const getListAppsUrl = () => {
   return `/api/v1/apps`
 }
 
-export const listAppsApiV1AppsGet = async (options?: RequestInit): Promise<AppRead[]> => {
-  return orvalFetch<AppRead[]>(getListAppsApiV1AppsGetUrl(), {
+export const listApps = async (options?: RequestInit): Promise<AppRead[]> => {
+  return orvalFetch<AppRead[]>(getListAppsUrl(), {
     ...options,
     method: 'GET',
   })
 }
 
-export const getListAppsApiV1AppsGetQueryKey = () => {
+export const getListAppsQueryKey = () => {
   return ['api', 'v1', 'apps'] as const
 }
 
-export const getListAppsApiV1AppsGetQueryOptions = <
-  TData = Awaited<ReturnType<typeof listAppsApiV1AppsGet>>,
+export const getListAppsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listApps>>,
   TError = HTTPValidationError,
 >(options?: {
-  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAppsApiV1AppsGet>>, TError, TData>>
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApps>>, TError, TData>>
   request?: SecondParameter<typeof orvalFetch>
 }) => {
   const { query: queryOptions, request: requestOptions } = options ?? {}
 
-  const queryKey = getListAppsApiV1AppsGetQueryKey()
+  const queryKey = getListAppsQueryKey()
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAppsApiV1AppsGet>>> = ({ signal }) =>
-    listAppsApiV1AppsGet({ signal, ...requestOptions })
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listApps>>> = ({ signal }) =>
+    listApps({ signal, ...requestOptions })
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listAppsApiV1AppsGet>>,
+    Awaited<ReturnType<typeof listApps>>,
     TError,
     TData
   >
 }
 
-export type ListAppsApiV1AppsGetQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listAppsApiV1AppsGet>>
->
-export type ListAppsApiV1AppsGetQueryError = HTTPValidationError
+export type ListAppsQueryResult = NonNullable<Awaited<ReturnType<typeof listApps>>>
+export type ListAppsQueryError = HTTPValidationError
 
 /**
  * @summary List Apps
  */
 
-export function useListAppsApiV1AppsGet<
-  TData = Awaited<ReturnType<typeof listAppsApiV1AppsGet>>,
+export function useListApps<
+  TData = Awaited<ReturnType<typeof listApps>>,
   TError = HTTPValidationError,
 >(
   options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof listAppsApiV1AppsGet>>, TError, TData>
-    >
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApps>>, TError, TData>>
     request?: SecondParameter<typeof orvalFetch>
   },
   queryClient?: QueryClient,
 ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getListAppsApiV1AppsGetQueryOptions(options)
+  const queryOptions = getListAppsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>
@@ -186,75 +176,62 @@ export function useListAppsApiV1AppsGet<
 /**
  * @summary Get App
  */
-export const getGetAppApiV1AppsAppIdGetUrl = (appId: string) => {
+export const getGetAppUrl = (appId: string) => {
   return `/api/v1/apps/${appId}`
 }
 
-export const getAppApiV1AppsAppIdGet = async (
-  appId: string,
-  options?: RequestInit,
-): Promise<AppRead> => {
-  return orvalFetch<AppRead>(getGetAppApiV1AppsAppIdGetUrl(appId), {
+export const getApp = async (appId: string, options?: RequestInit): Promise<AppRead> => {
+  return orvalFetch<AppRead>(getGetAppUrl(appId), {
     ...options,
     method: 'GET',
   })
 }
 
-export const getGetAppApiV1AppsAppIdGetQueryKey = (appId?: MaybeRef<string>) => {
+export const getGetAppQueryKey = (appId?: MaybeRef<string>) => {
   return ['api', 'v1', 'apps', appId] as const
 }
 
-export const getGetAppApiV1AppsAppIdGetQueryOptions = <
-  TData = Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>,
+export const getGetAppQueryOptions = <
+  TData = Awaited<ReturnType<typeof getApp>>,
   TError = HTTPValidationError,
 >(
   appId: MaybeRef<string>,
   options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>, TError, TData>
-    >
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getApp>>, TError, TData>>
     request?: SecondParameter<typeof orvalFetch>
   },
 ) => {
   const { query: queryOptions, request: requestOptions } = options ?? {}
 
-  const queryKey = getGetAppApiV1AppsAppIdGetQueryKey(appId)
+  const queryKey = getGetAppQueryKey(appId)
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>> = ({
-    signal,
-  }) => getAppApiV1AppsAppIdGet(unref(appId), { signal, ...requestOptions })
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getApp>>> = ({ signal }) =>
+    getApp(unref(appId), { signal, ...requestOptions })
 
   return {
     queryKey,
     queryFn,
     enabled: computed(() => !!unref(appId)),
     ...queryOptions,
-  } as UseQueryOptions<Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>, TError, TData>
+  } as UseQueryOptions<Awaited<ReturnType<typeof getApp>>, TError, TData>
 }
 
-export type GetAppApiV1AppsAppIdGetQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>
->
-export type GetAppApiV1AppsAppIdGetQueryError = HTTPValidationError
+export type GetAppQueryResult = NonNullable<Awaited<ReturnType<typeof getApp>>>
+export type GetAppQueryError = HTTPValidationError
 
 /**
  * @summary Get App
  */
 
-export function useGetAppApiV1AppsAppIdGet<
-  TData = Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>,
-  TError = HTTPValidationError,
->(
+export function useGetApp<TData = Awaited<ReturnType<typeof getApp>>, TError = HTTPValidationError>(
   appId: MaybeRef<string>,
   options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getAppApiV1AppsAppIdGet>>, TError, TData>
-    >
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getApp>>, TError, TData>>
     request?: SecondParameter<typeof orvalFetch>
   },
   queryClient?: QueryClient,
 ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getGetAppApiV1AppsAppIdGetQueryOptions(appId, options)
+  const queryOptions = getGetAppQueryOptions(appId, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>
@@ -268,16 +245,16 @@ export function useGetAppApiV1AppsAppIdGet<
 /**
  * @summary Update App
  */
-export const getUpdateAppApiV1AppsAppIdPatchUrl = (appId: string) => {
+export const getUpdateAppUrl = (appId: string) => {
   return `/api/v1/apps/${appId}`
 }
 
-export const updateAppApiV1AppsAppIdPatch = async (
+export const updateApp = async (
   appId: string,
   appUpdate: AppUpdate,
   options?: RequestInit,
 ): Promise<AppRead> => {
-  return orvalFetch<AppRead>(getUpdateAppApiV1AppsAppIdPatchUrl(appId), {
+  return orvalFetch<AppRead>(getUpdateAppUrl(appId), {
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
@@ -285,24 +262,24 @@ export const updateAppApiV1AppsAppIdPatch = async (
   })
 }
 
-export const getUpdateAppApiV1AppsAppIdPatchMutationOptions = <
+export const getUpdateAppMutationOptions = <
   TError = HTTPValidationError,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateAppApiV1AppsAppIdPatch>>,
+    Awaited<ReturnType<typeof updateApp>>,
     TError,
     { appId: string; data: AppUpdate },
     TContext
   >
   request?: SecondParameter<typeof orvalFetch>
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof updateAppApiV1AppsAppIdPatch>>,
+  Awaited<ReturnType<typeof updateApp>>,
   TError,
   { appId: string; data: AppUpdate },
   TContext
 > => {
-  const mutationKey = ['updateAppApiV1AppsAppIdPatch']
+  const mutationKey = ['updateApp']
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
       ? options
@@ -310,30 +287,28 @@ export const getUpdateAppApiV1AppsAppIdPatchMutationOptions = <
     : { mutation: { mutationKey }, request: undefined }
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof updateAppApiV1AppsAppIdPatch>>,
+    Awaited<ReturnType<typeof updateApp>>,
     { appId: string; data: AppUpdate }
   > = (props) => {
     const { appId, data } = props ?? {}
 
-    return updateAppApiV1AppsAppIdPatch(appId, data, requestOptions)
+    return updateApp(appId, data, requestOptions)
   }
 
   return { mutationFn, ...mutationOptions }
 }
 
-export type UpdateAppApiV1AppsAppIdPatchMutationResult = NonNullable<
-  Awaited<ReturnType<typeof updateAppApiV1AppsAppIdPatch>>
->
-export type UpdateAppApiV1AppsAppIdPatchMutationBody = AppUpdate
-export type UpdateAppApiV1AppsAppIdPatchMutationError = HTTPValidationError
+export type UpdateAppMutationResult = NonNullable<Awaited<ReturnType<typeof updateApp>>>
+export type UpdateAppMutationBody = AppUpdate
+export type UpdateAppMutationError = HTTPValidationError
 
 /**
  * @summary Update App
  */
-export const useUpdateAppApiV1AppsAppIdPatch = <TError = HTTPValidationError, TContext = unknown>(
+export const useUpdateApp = <TError = HTTPValidationError, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof updateAppApiV1AppsAppIdPatch>>,
+      Awaited<ReturnType<typeof updateApp>>,
       TError,
       { appId: string; data: AppUpdate },
       TContext
@@ -342,81 +317,75 @@ export const useUpdateAppApiV1AppsAppIdPatch = <TError = HTTPValidationError, TC
   },
   queryClient?: QueryClient,
 ): UseMutationReturnType<
-  Awaited<ReturnType<typeof updateAppApiV1AppsAppIdPatch>>,
+  Awaited<ReturnType<typeof updateApp>>,
   TError,
   { appId: string; data: AppUpdate },
   TContext
 > => {
-  const mutationOptions = getUpdateAppApiV1AppsAppIdPatchMutationOptions(options)
+  const mutationOptions = getUpdateAppMutationOptions(options)
 
   return useMutation(mutationOptions, queryClient)
 }
 /**
  * @summary Delete App
  */
-export const getDeleteAppApiV1AppsAppIdDeleteUrl = (appId: string) => {
+export const getDeleteAppUrl = (appId: string) => {
   return `/api/v1/apps/${appId}`
 }
 
-export const deleteAppApiV1AppsAppIdDelete = async (
-  appId: string,
-  options?: RequestInit,
-): Promise<void> => {
-  return orvalFetch<void>(getDeleteAppApiV1AppsAppIdDeleteUrl(appId), {
+export const deleteApp = async (appId: string, options?: RequestInit): Promise<void> => {
+  return orvalFetch<void>(getDeleteAppUrl(appId), {
     ...options,
     method: 'DELETE',
   })
 }
 
-export const getDeleteAppApiV1AppsAppIdDeleteMutationOptions = <
+export const getDeleteAppMutationOptions = <
   TError = HTTPValidationError,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteAppApiV1AppsAppIdDelete>>,
+    Awaited<ReturnType<typeof deleteApp>>,
     TError,
     { appId: string },
     TContext
   >
   request?: SecondParameter<typeof orvalFetch>
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteAppApiV1AppsAppIdDelete>>,
+  Awaited<ReturnType<typeof deleteApp>>,
   TError,
   { appId: string },
   TContext
 > => {
-  const mutationKey = ['deleteAppApiV1AppsAppIdDelete']
+  const mutationKey = ['deleteApp']
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
     : { mutation: { mutationKey }, request: undefined }
 
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof deleteAppApiV1AppsAppIdDelete>>,
-    { appId: string }
-  > = (props) => {
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteApp>>, { appId: string }> = (
+    props,
+  ) => {
     const { appId } = props ?? {}
 
-    return deleteAppApiV1AppsAppIdDelete(appId, requestOptions)
+    return deleteApp(appId, requestOptions)
   }
 
   return { mutationFn, ...mutationOptions }
 }
 
-export type DeleteAppApiV1AppsAppIdDeleteMutationResult = NonNullable<
-  Awaited<ReturnType<typeof deleteAppApiV1AppsAppIdDelete>>
->
+export type DeleteAppMutationResult = NonNullable<Awaited<ReturnType<typeof deleteApp>>>
 
-export type DeleteAppApiV1AppsAppIdDeleteMutationError = HTTPValidationError
+export type DeleteAppMutationError = HTTPValidationError
 
 /**
  * @summary Delete App
  */
-export const useDeleteAppApiV1AppsAppIdDelete = <TError = HTTPValidationError, TContext = unknown>(
+export const useDeleteApp = <TError = HTTPValidationError, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof deleteAppApiV1AppsAppIdDelete>>,
+      Awaited<ReturnType<typeof deleteApp>>,
       TError,
       { appId: string },
       TContext
@@ -425,12 +394,12 @@ export const useDeleteAppApiV1AppsAppIdDelete = <TError = HTTPValidationError, T
   },
   queryClient?: QueryClient,
 ): UseMutationReturnType<
-  Awaited<ReturnType<typeof deleteAppApiV1AppsAppIdDelete>>,
+  Awaited<ReturnType<typeof deleteApp>>,
   TError,
   { appId: string },
   TContext
 > => {
-  const mutationOptions = getDeleteAppApiV1AppsAppIdDeleteMutationOptions(options)
+  const mutationOptions = getDeleteAppMutationOptions(options)
 
   return useMutation(mutationOptions, queryClient)
 }

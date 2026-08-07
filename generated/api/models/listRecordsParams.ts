@@ -7,7 +7,7 @@
  */
 import type { Visibility } from './visibility'
 
-export type ListRecordsApiV1AppsAppIdCollectionsCollectionSlugRecordsGetParams = {
+export type ListRecordsParams = {
   type?: string | null
   slug?: string | null
   visibility?: Visibility | null

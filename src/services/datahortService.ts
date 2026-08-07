@@ -1,5 +1,5 @@
-import { createAppApiV1AppsPost, listAppsApiV1AppsGet } from '@/generated/api/apps/apps'
-import { healthApiV1HealthGet } from '@/generated/api/system/system'
+import { useCreateApp, useListApps } from '../../generated/api/apps/apps'
+import { useHealth } from '../../generated/api/system/system'
 import { configureDatahortClient } from '@/helpers/orvalFetch'
 
 const APP_SLUG = 'notebook'
@@ -10,25 +10,35 @@ export interface DatahortConnection {
   appCreated: boolean
 }
 
-function configure(datahortUrl: string, userName: string) {
-  configureDatahortClient(datahortUrl, userName)
-}
+export function useDatahortService() {
+  const healthQuery = useHealth({ query: { enabled: false, retry: false } })
+  const appsQuery = useListApps({ query: { enabled: false, retry: false } })
+  const createAppMutation = useCreateApp()
 
-export async function connectDatahort(datahortUrl: string, userName: string) {
-  configure(datahortUrl, userName)
-  await healthApiV1HealthGet()
-}
+  function configure(datahortUrl: string, userName: string) {
+    configureDatahortClient(datahortUrl, userName)
+  }
 
-export async function createAppOnDatahort(
-  datahortUrl: string,
-  userName: string,
-): Promise<DatahortConnection> {
-  configure(datahortUrl, userName)
-  const apps = await listAppsApiV1AppsGet()
-  const existingApp = apps.find((app) => app.slug === APP_SLUG)
+  async function connectDatahort(datahortUrl: string, userName: string) {
+    configure(datahortUrl, userName)
+    await healthQuery.refetch({ throwOnError: true })
+  }
 
-  if (existingApp) return { appId: existingApp.id, appCreated: false }
+  async function createAppOnDatahort(
+    datahortUrl: string,
+    userName: string,
+  ): Promise<DatahortConnection> {
+    configure(datahortUrl, userName)
+    const { data: apps } = await appsQuery.refetch({ throwOnError: true })
+    const existingApp = apps?.find((app) => app.slug === APP_SLUG)
 
-  const app = await createAppApiV1AppsPost({ slug: APP_SLUG, name: APP_NAME })
-  return { appId: app.id, appCreated: true }
+    if (existingApp) return { appId: existingApp.id, appCreated: false }
+
+    const app = await createAppMutation.mutateAsync({
+      data: { slug: APP_SLUG, name: APP_NAME },
+    })
+    return { appId: app.id, appCreated: true }
+  }
+
+  return { connectDatahort, createAppOnDatahort }
 }
