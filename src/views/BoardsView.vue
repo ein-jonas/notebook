@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/atomics/BaseButton.vue'
@@ -10,29 +10,12 @@ import { useDatahortStore } from '@/stores/datahort'
 const router = useRouter()
 const boardsStore = useBoardsStore()
 const datahort = useDatahortStore()
-const deletePanelOpen = ref(false)
-const boardToDeleteId = ref<string | null>(null)
-const boardToDelete = computed(() => boardsStore.getBoard(boardToDeleteId.value ?? ''))
 
 onMounted(() => datahort.checkConnection())
 
 function createBoard() {
   const board = boardsStore.createBoard()
   router.push({ name: 'board', params: { boardId: board.id } })
-}
-
-function requestBoardDeletion(boardId: string) {
-  boardToDeleteId.value = boardId
-  deletePanelOpen.value = true
-}
-
-function deleteBoard() {
-  if (boardToDeleteId.value) boardsStore.deleteBoard(boardToDeleteId.value)
-  boardToDeleteId.value = null
-}
-
-function cancelBoardDeletion() {
-  boardToDeleteId.value = null
 }
 </script>
 
@@ -96,29 +79,26 @@ function cancelBoardDeletion() {
             </small>
           </span>
         </button>
-        <button
-          class="board-card__delete"
-          type="button"
-          :aria-label="`Board ${board.name} löschen`"
-          title="Board löschen"
-          @click="requestBoardDeletion(board.id)"
-        >
-          ×
-        </button>
+        <BaseActionPanel headline="Board löschen" @confirm="boardsStore.deleteBoard(board.id)">
+          <template #trigger="{ open }">
+            <button
+              class="board-card__delete"
+              type="button"
+              :aria-label="`Board ${board.name} löschen`"
+              title="Board löschen"
+              @click="open"
+            >
+              ×
+            </button>
+          </template>
+
+          <p>
+            Möchtest du das Board <strong>„{{ board.name }}“</strong> wirklich löschen? Diese Aktion
+            kann nicht rückgängig gemacht werden.
+          </p>
+        </BaseActionPanel>
       </article>
     </section>
-
-    <BaseActionPanel
-      v-model="deletePanelOpen"
-      headline="Board löschen"
-      @cancel="cancelBoardDeletion"
-      @confirm="deleteBoard"
-    >
-      <p>
-        Möchtest du das Board <strong>„{{ boardToDelete?.name }}“</strong> wirklich löschen? Diese
-        Aktion kann nicht rückgängig gemacht werden.
-      </p>
-    </BaseActionPanel>
   </main>
 </template>
 

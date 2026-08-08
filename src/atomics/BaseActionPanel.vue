@@ -14,7 +14,7 @@ defineSlots<{
   footer?(props: { cancel: () => void; confirm: () => void }): unknown
 }>()
 
-const model = defineModel<boolean>({ required: true })
+const model = defineModel<boolean>({ default: false })
 const emit = defineEmits<{
   cancel: []
   confirm: []
