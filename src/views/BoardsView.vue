@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/components/atomics/BaseButton.vue'
@@ -10,11 +10,22 @@ import UiActionPanel from '@/components/ui-elements/UiActionPanel.vue'
 const router = useRouter()
 const boardsStore = useBoardsStore()
 const datahort = useDatahortStore()
+const newBoardName = ref('')
+const newBoardNameInput = ref<HTMLInputElement>()
 
 onMounted(() => datahort.checkConnection())
 
+async function openNewBoardPanel(open: () => void) {
+  newBoardName.value = ''
+  open()
+  await nextTick()
+  newBoardNameInput.value?.focus()
+}
+
 function createBoard() {
-  const board = boardsStore.createBoard()
+  const name = newBoardName.value.trim()
+  if (!name) return
+  const board = boardsStore.createBoard(name)
   router.push({ name: 'board', params: { boardId: board.id } })
 }
 </script>
@@ -52,7 +63,31 @@ function createBoard() {
         <BaseButton variant="secondary" @click="router.push({ name: 'quick-add' })">
           ＋ Quick Add
         </BaseButton>
-        <BaseButton variant="primary" @click="createBoard">＋ Neues Board</BaseButton>
+        <UiActionPanel headline="Neues Board erstellen" @confirm="createBoard">
+          <template #trigger="{ open }">
+            <BaseButton variant="primary" @click="openNewBoardPanel(open)">
+              ＋ Neues Board
+            </BaseButton>
+          </template>
+
+          <label class="panel-field">
+            <span>Name</span>
+            <input
+              ref="newBoardNameInput"
+              v-model="newBoardName"
+              type="text"
+              maxlength="80"
+              placeholder="Zum Beispiel Produktideen"
+            />
+          </label>
+
+          <template #footer="{ cancel, confirm }">
+            <BaseButton variant="secondary" @click="cancel">Abbrechen</BaseButton>
+            <BaseButton variant="primary" :disabled="!newBoardName.trim()" @click="confirm">
+              Erstellen
+            </BaseButton>
+          </template>
+        </UiActionPanel>
       </div>
     </header>
 
@@ -157,6 +192,29 @@ function createBoard() {
 
 .connection-status--connecting .connection-status__dot {
   background: #c58a35;
+}
+
+.panel-field {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.panel-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  background: white;
+}
+
+.panel-field input:focus {
+  border-color: var(--accent);
+  outline: 3px solid color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .brand {
