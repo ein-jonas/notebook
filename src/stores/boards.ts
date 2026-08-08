@@ -8,6 +8,7 @@ import {
   type BoardHistoryAction,
   type BoardHistoryEntityType,
   type BoardImage,
+  type CardContainer,
   type NoteColor,
   type PostIt,
 } from '@/types/board'
@@ -32,6 +33,86 @@ function cloneNote(note: PostIt): PostIt {
 }
 
 const HISTORY_LIMIT = 200
+const UNDO_LIMIT = 50
+
+interface IndexedValue<T> {
+  index: number
+  value: T
+}
+
+interface EntityChange<T> {
+  id: string
+  before?: IndexedValue<T>
+  after?: IndexedValue<T>
+}
+
+interface BoardUndoSnapshot {
+  name: string
+  notes: PostIt[]
+  images: BoardImage[]
+  containers: CardContainer[]
+}
+
+interface BoardUndoCommand {
+  boardId: string
+  beforeName: string
+  afterName: string
+  notes: EntityChange<PostIt>[]
+  images: EntityChange<BoardImage>[]
+  containers: EntityChange<CardContainer>[]
+}
+
+function cloneImage(image: BoardImage): BoardImage {
+  return { ...image, position: { ...image.position } }
+}
+
+function cloneContainer(container: CardContainer): CardContainer {
+  return {
+    ...container,
+    position: container.position ? { ...container.position } : null,
+  }
+}
+
+function captureUndoSnapshot(board: Board): BoardUndoSnapshot {
+  return {
+    name: board.name,
+    notes: board.notes.map(cloneNote),
+    images: board.images.map(cloneImage),
+    containers: board.containers.map(cloneContainer),
+  }
+}
+
+function entityChanges<T extends { id: string }>(before: T[], after: T[]): EntityChange<T>[] {
+  const beforeValues = new Map(before.map((value, index) => [value.id, { index, value }]))
+  const afterValues = new Map(after.map((value, index) => [value.id, { index, value }]))
+  return [...new Set([...beforeValues.keys(), ...afterValues.keys()])].flatMap((id) => {
+    const previous = beforeValues.get(id)
+    const next = afterValues.get(id)
+    if (previous && next && JSON.stringify(previous.value) === JSON.stringify(next.value)) return []
+    return [{ id, before: previous, after: next }]
+  })
+}
+
+function createUndoCommand(
+  boardId: string,
+  before: BoardUndoSnapshot,
+  after: BoardUndoSnapshot,
+): BoardUndoCommand | null {
+  const command: BoardUndoCommand = {
+    boardId,
+    beforeName: before.name,
+    afterName: after.name,
+    notes: entityChanges(before.notes, after.notes),
+    images: entityChanges(before.images, after.images),
+    containers: entityChanges(before.containers, after.containers),
+  }
+  return command.beforeName !== command.afterName ||
+    command.notes.length > 0 ||
+    command.images.length > 0 ||
+    command.containers.length > 0
+    ? command
+    : null
+}
 
 export const useBoardsStore = defineStore('boards', () => {
   const boards = ref<Board[]>(localBoardRepository.load())
@@ -41,6 +122,12 @@ export const useBoardsStore = defineStore('boards', () => {
   const selectTitleOnEdit = ref(false)
   const lastSelectedColor = ref<NoteColor>(NOTE_COLORS[0])
   const clipboard = ref<PostIt[]>([])
+  const undoStack = ref<BoardUndoCommand[]>([])
+  const redoStack = ref<BoardUndoCommand[]>([])
+  let mutationDepth = 0
+  let mutationBefore: BoardUndoSnapshot | null = null
+  let activeUndoGroup: { boardId: string; before: BoardUndoSnapshot } | null = null
+  let applyingUndo = false
 
   watch(boards, (value) => localBoardRepository.save(value), { deep: true })
 
@@ -49,6 +136,109 @@ export const useBoardsStore = defineStore('boards', () => {
     () => (boardId: string) =>
       getBoard.value(boardId)?.containers.find((container) => container.type === 'inbox'),
   )
+
+  function pushUndoCommand(command: BoardUndoCommand | null) {
+    if (!command) return
+    undoStack.value.push(command)
+    if (undoStack.value.length > UNDO_LIMIT) undoStack.value.shift()
+    redoStack.value = redoStack.value.filter((item) => item.boardId !== command.boardId)
+  }
+
+  function performUndoable(boardId: string, mutation: () => void) {
+    const board = getBoard.value(boardId)
+    if (!board || applyingUndo || activeUndoGroup?.boardId === boardId) {
+      mutation()
+      return
+    }
+    const outerMutation = mutationDepth === 0
+    if (outerMutation) mutationBefore = captureUndoSnapshot(board)
+    mutationDepth += 1
+    try {
+      mutation()
+    } finally {
+      mutationDepth -= 1
+      if (outerMutation) {
+        const before = mutationBefore
+        mutationBefore = null
+        if (before) pushUndoCommand(createUndoCommand(boardId, before, captureUndoSnapshot(board)))
+      }
+    }
+  }
+
+  function beginUndoGroup(boardId: string) {
+    const board = getBoard.value(boardId)
+    if (!board || activeUndoGroup?.boardId === boardId) return
+    if (activeUndoGroup) endUndoGroup(activeUndoGroup.boardId)
+    activeUndoGroup = { boardId, before: captureUndoSnapshot(board) }
+  }
+
+  function endUndoGroup(boardId: string) {
+    const board = getBoard.value(boardId)
+    if (!board || activeUndoGroup?.boardId !== boardId) return
+    pushUndoCommand(createUndoCommand(boardId, activeUndoGroup.before, captureUndoSnapshot(board)))
+    activeUndoGroup = null
+  }
+
+  function applyEntityChanges<T extends { id: string }>(
+    current: T[],
+    changes: EntityChange<T>[],
+    direction: 'before' | 'after',
+    clone: (value: T) => T,
+  ) {
+    const changedIds = new Set(changes.map((change) => change.id))
+    const result = current.filter((value) => !changedIds.has(value.id))
+    changes
+      .flatMap((change) => {
+        const indexed = change[direction]
+        return indexed ? [indexed] : []
+      })
+      .sort((first, second) => first.index - second.index)
+      .forEach(({ index, value }) => result.splice(Math.min(index, result.length), 0, clone(value)))
+    return result
+  }
+
+  function applyUndoCommand(command: BoardUndoCommand, direction: 'before' | 'after') {
+    const board = getBoard.value(command.boardId)
+    if (!board) return
+    applyingUndo = true
+    try {
+      board.name = direction === 'before' ? command.beforeName : command.afterName
+      board.notes = applyEntityChanges(board.notes, command.notes, direction, cloneNote)
+      board.images = applyEntityChanges(board.images, command.images, direction, cloneImage)
+      board.containers = applyEntityChanges(
+        board.containers,
+        command.containers,
+        direction,
+        cloneContainer,
+      )
+      board.updatedAt = new Date().toISOString()
+      selectNotes([])
+      selectImage(null)
+      stopTitleEditing()
+    } finally {
+      applyingUndo = false
+    }
+  }
+
+  function undo(boardId: string) {
+    endUndoGroup(boardId)
+    const commandIndex = undoStack.value.findLastIndex((command) => command.boardId === boardId)
+    if (commandIndex < 0) return false
+    const [command] = undoStack.value.splice(commandIndex, 1)
+    applyUndoCommand(command, 'before')
+    redoStack.value.push(command)
+    return true
+  }
+
+  function redo(boardId: string) {
+    endUndoGroup(boardId)
+    const commandIndex = redoStack.value.findLastIndex((command) => command.boardId === boardId)
+    if (commandIndex < 0) return false
+    const [command] = redoStack.value.splice(commandIndex, 1)
+    applyUndoCommand(command, 'after')
+    undoStack.value.push(command)
+    return true
+  }
 
   function addHistoryEntry(
     board: Board,
@@ -96,10 +286,12 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function renameBoard(boardId: string, name: string) {
-    const board = getBoard.value(boardId)
-    if (!board || !name.trim()) return
-    board.name = name.trim()
-    board.updatedAt = new Date().toISOString()
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      if (!board || !name.trim()) return
+      board.name = name.trim()
+      board.updatedAt = new Date().toISOString()
+    })
   }
 
   function deleteBoard(boardId: string) {
@@ -107,31 +299,36 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function addNote(boardId: string, position = { x: 220, y: 180 }) {
-    const board = getBoard.value(boardId)
-    if (!board) return
-    const now = new Date().toISOString()
-    const note: PostIt = {
-      id: crypto.randomUUID(),
-      title: 'Neue Idee',
-      details: '',
-      color: lastSelectedColor.value,
-      priority: 'medium',
-      status: 'open',
-      dueDate: '',
-      parentId: null,
-      order: board.notes.length,
-      containerId: null,
-      containerOrder: 0,
-      position,
-      createdAt: now,
-      updatedAt: now,
-    }
-    board.notes.push(note)
-    addHistoryEntry(board, 'note', note.id, 'created', undefined, now)
-    board.updatedAt = now
-    selectedNoteIds.value = [note.id]
-    editingNoteId.value = note.id
-    selectTitleOnEdit.value = true
+    let createdNote: PostIt | undefined
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      if (!board) return
+      const now = new Date().toISOString()
+      const note: PostIt = {
+        id: crypto.randomUUID(),
+        title: 'Neue Idee',
+        details: '',
+        color: lastSelectedColor.value,
+        priority: 'medium',
+        status: 'open',
+        dueDate: '',
+        parentId: null,
+        order: board.notes.length,
+        containerId: null,
+        containerOrder: 0,
+        position,
+        createdAt: now,
+        updatedAt: now,
+      }
+      board.notes.push(note)
+      addHistoryEntry(board, 'note', note.id, 'created', undefined, now)
+      board.updatedAt = now
+      selectedNoteIds.value = [note.id]
+      editingNoteId.value = note.id
+      selectTitleOnEdit.value = true
+      createdNote = note
+    })
+    return createdNote
   }
 
   function addImage(
@@ -140,26 +337,30 @@ export const useBoardsStore = defineStore('boards', () => {
     position: { x: number; y: number },
     size: { width: number; height: number },
   ) {
-    const board = getBoard.value(boardId)
-    if (!board || !imageDataUrl) return
-    const now = new Date().toISOString()
-    const image: BoardImage = {
-      id: crypto.randomUUID(),
-      imageDataUrl,
-      position,
-      width: size.width,
-      height: size.height,
-      rotation: 0,
-      createdAt: now,
-      updatedAt: now,
-    }
-    board.images.push(image)
-    addHistoryEntry(board, 'image', image.id, 'created', undefined, now)
-    board.updatedAt = now
-    selectedNoteIds.value = []
-    selectedImageId.value = image.id
-    stopTitleEditing()
-    return image
+    let createdImage: BoardImage | undefined
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      if (!board || !imageDataUrl) return
+      const now = new Date().toISOString()
+      const image: BoardImage = {
+        id: crypto.randomUUID(),
+        imageDataUrl,
+        position,
+        width: size.width,
+        height: size.height,
+        rotation: 0,
+        createdAt: now,
+        updatedAt: now,
+      }
+      board.images.push(image)
+      addHistoryEntry(board, 'image', image.id, 'created', undefined, now)
+      board.updatedAt = now
+      selectedNoteIds.value = []
+      selectedImageId.value = image.id
+      stopTitleEditing()
+      createdImage = image
+    })
+    return createdImage
   }
 
   function updateImage(
@@ -167,23 +368,27 @@ export const useBoardsStore = defineStore('boards', () => {
     imageId: string,
     patch: Partial<Pick<BoardImage, 'position' | 'width' | 'height' | 'rotation'>>,
   ) {
-    const board = getBoard.value(boardId)
-    const image = board?.images.find((item) => item.id === imageId)
-    if (!board || !image) return
-    Object.assign(image, patch, { updatedAt: new Date().toISOString() })
-    board.updatedAt = image.updatedAt
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      const image = board?.images.find((item) => item.id === imageId)
+      if (!board || !image) return
+      Object.assign(image, patch, { updatedAt: new Date().toISOString() })
+      board.updatedAt = image.updatedAt
+    })
   }
 
   function deleteImage(boardId: string, imageId: string) {
-    const board = getBoard.value(boardId)
-    if (!board) return
-    const image = board.images.find((item) => item.id === imageId)
-    if (!image) return
-    const now = new Date().toISOString()
-    board.images = board.images.filter((image) => image.id !== imageId)
-    addHistoryEntry(board, 'image', imageId, 'deleted', 'Bild', now)
-    board.updatedAt = now
-    if (selectedImageId.value === imageId) selectedImageId.value = null
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      if (!board) return
+      const image = board.images.find((item) => item.id === imageId)
+      if (!image) return
+      const now = new Date().toISOString()
+      board.images = board.images.filter((image) => image.id !== imageId)
+      addHistoryEntry(board, 'image', imageId, 'deleted', 'Bild', now)
+      board.updatedAt = now
+      if (selectedImageId.value === imageId) selectedImageId.value = null
+    })
   }
 
   function selectImage(imageId: string | null) {
@@ -195,42 +400,75 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function addQuickNote(boardId: string, title: string) {
-    const board = getBoard.value(boardId)
-    const inbox = getInbox.value(boardId)
-    const trimmedTitle = title.trim()
-    if (!board || !inbox || !trimmedTitle) return
-    const now = new Date().toISOString()
-    const inboxCount = board.notes.filter((note) => note.containerId === inbox.id).length
-    const note: PostIt = {
-      id: crypto.randomUUID(),
-      title: trimmedTitle,
-      details: '',
-      color: lastSelectedColor.value,
-      priority: 'medium',
-      status: 'open',
-      dueDate: '',
-      parentId: null,
-      order: board.notes.length,
-      containerId: inbox.id,
-      containerOrder: inboxCount,
-      position: { x: 0, y: 0 },
-      createdAt: now,
-      updatedAt: now,
-    }
-    board.notes.push(note)
-    addHistoryEntry(board, 'note', note.id, 'created', undefined, now)
-    board.updatedAt = now
-    return note
+    let createdNote: PostIt | undefined
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      const inbox = getInbox.value(boardId)
+      const trimmedTitle = title.trim()
+      if (!board || !inbox || !trimmedTitle) return
+      const now = new Date().toISOString()
+      const inboxCount = board.notes.filter((note) => note.containerId === inbox.id).length
+      const note: PostIt = {
+        id: crypto.randomUUID(),
+        title: trimmedTitle,
+        details: '',
+        color: lastSelectedColor.value,
+        priority: 'medium',
+        status: 'open',
+        dueDate: '',
+        parentId: null,
+        order: board.notes.length,
+        containerId: inbox.id,
+        containerOrder: inboxCount,
+        position: { x: 0, y: 0 },
+        createdAt: now,
+        updatedAt: now,
+      }
+      board.notes.push(note)
+      addHistoryEntry(board, 'note', note.id, 'created', undefined, now)
+      board.updatedAt = now
+      createdNote = note
+    })
+    return createdNote
   }
 
   function placeNoteOnBoard(boardId: string, noteId: string, position: { x: number; y: number }) {
+    performUndoable(boardId, () => placeNoteOnBoardInternal(boardId, noteId, position))
+  }
+
+  function placeNoteOnBoardInternal(
+    boardId: string,
+    noteId: string,
+    position: { x: number; y: number },
+  ) {
     const board = getBoard.value(boardId)
     const previousContainerId = board?.notes.find((note) => note.id === noteId)?.containerId
     updateNote(boardId, noteId, { containerId: null, containerOrder: 0, position })
     dissolveSmallStack(boardId, previousContainerId)
   }
 
+  function placeNotesOnBoard(
+    boardId: string,
+    moves: Array<{ id: string; position: PostIt['position'] }>,
+  ) {
+    performUndoable(boardId, () => {
+      moves.forEach(({ id, position }) => placeNoteOnBoardInternal(boardId, id, position))
+    })
+  }
+
   function createStack(boardId: string, noteIds: string[], position: { x: number; y: number }) {
+    let createdStackId: string | undefined
+    performUndoable(boardId, () => {
+      createdStackId = createStackInternal(boardId, noteIds, position)
+    })
+    return createdStackId
+  }
+
+  function createStackInternal(
+    boardId: string,
+    noteIds: string[],
+    position: { x: number; y: number },
+  ) {
     const board = getBoard.value(boardId)
     if (!board || noteIds.length < 2) return
     const now = new Date().toISOString()
@@ -254,6 +492,10 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function addNoteToStack(boardId: string, noteId: string, stackId: string) {
+    performUndoable(boardId, () => addNoteToStackInternal(boardId, noteId, stackId))
+  }
+
+  function addNoteToStackInternal(boardId: string, noteId: string, stackId: string) {
     const board = getBoard.value(boardId)
     const stack = board?.containers.find(
       (container) => container.id === stackId && container.type === 'stack',
@@ -268,6 +510,10 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function moveStack(boardId: string, stackId: string, position: { x: number; y: number }) {
+    performUndoable(boardId, () => moveStackInternal(boardId, stackId, position))
+  }
+
+  function moveStackInternal(boardId: string, stackId: string, position: { x: number; y: number }) {
     const board = getBoard.value(boardId)
     const stack = board?.containers.find((container) => container.id === stackId)
     if (!board || !stack || stack.type !== 'stack') return
@@ -306,33 +552,40 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function updateNote(boardId: string, noteId: string, patch: Partial<PostIt>) {
-    const board = getBoard.value(boardId)
-    const note = board?.notes.find((item) => item.id === noteId)
-    if (!board || !note) return
-    const now = new Date().toISOString()
-    if (patch.status !== undefined && patch.status !== note.status) {
-      addHistoryEntry(board, 'note', note.id, 'status_changed', patch.status, now)
-    }
-    if (patch.dueDate !== undefined && patch.dueDate !== note.dueDate) {
-      addHistoryEntry(board, 'note', note.id, 'date_changed', patch.dueDate, now)
-    }
-    if (patch.priority !== undefined && patch.priority !== note.priority) {
-      addHistoryEntry(board, 'note', note.id, 'priority_changed', patch.priority, now)
-    }
-    Object.assign(note, patch, { updatedAt: now })
-    if (patch.color && selectedNoteIds.value.includes(noteId)) {
-      lastSelectedColor.value = patch.color
-    }
-    if (typeof patch.title === 'string' && note.containerId && note.containerOrder === 0) {
-      const stack = board.containers.find(
-        (container) => container.id === note.containerId && container.type === 'stack',
-      )
-      if (stack) {
-        stack.title = patch.title.trim() || 'Stapel'
-        stack.updatedAt = note.updatedAt
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      const note = board?.notes.find((item) => item.id === noteId)
+      if (!board || !note) return
+      const changed = Object.entries(patch).some(([key, value]) => {
+        const current = note[key as keyof PostIt]
+        return JSON.stringify(current) !== JSON.stringify(value)
+      })
+      if (!changed) return
+      const now = new Date().toISOString()
+      if (patch.status !== undefined && patch.status !== note.status) {
+        addHistoryEntry(board, 'note', note.id, 'status_changed', patch.status, now)
       }
-    }
-    board.updatedAt = note.updatedAt
+      if (patch.dueDate !== undefined && patch.dueDate !== note.dueDate) {
+        addHistoryEntry(board, 'note', note.id, 'date_changed', patch.dueDate, now)
+      }
+      if (patch.priority !== undefined && patch.priority !== note.priority) {
+        addHistoryEntry(board, 'note', note.id, 'priority_changed', patch.priority, now)
+      }
+      Object.assign(note, patch, { updatedAt: now })
+      if (patch.color && selectedNoteIds.value.includes(noteId)) {
+        lastSelectedColor.value = patch.color
+      }
+      if (typeof patch.title === 'string' && note.containerId && note.containerOrder === 0) {
+        const stack = board.containers.find(
+          (container) => container.id === note.containerId && container.type === 'stack',
+        )
+        if (stack) {
+          stack.title = patch.title.trim() || 'Stapel'
+          stack.updatedAt = note.updatedAt
+        }
+      }
+      board.updatedAt = note.updatedAt
+    })
   }
 
   function deleteNote(boardId: string, noteId: string) {
@@ -340,30 +593,30 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function deleteNotes(boardId: string, noteIds = selectedNoteIds.value) {
-    const board = getBoard.value(boardId)
-    if (!board) return
-    const ids = new Set(noteIds)
-    const deletedNotes = board.notes.filter((note) => ids.has(note.id))
-    const now = new Date().toISOString()
-    const affectedContainers = new Set(
-      board.notes.filter((note) => ids.has(note.id)).map((note) => note.containerId),
-    )
-    board.notes = board.notes.filter((note) => !ids.has(note.id))
-    deletedNotes.forEach((note) =>
-      addHistoryEntry(
-        board,
-        'note',
-        note.id,
-        'deleted',
-        note.title.trim() || 'Unbenannte Karte',
-        now,
-      ),
-    )
-    board.updatedAt = now
-    selectedNoteIds.value = []
-    editingNoteId.value = null
-    selectTitleOnEdit.value = false
-    affectedContainers.forEach((containerId) => dissolveSmallStack(boardId, containerId))
+    performUndoable(boardId, () => {
+      const board = getBoard.value(boardId)
+      if (!board) return
+      const ids = new Set(noteIds)
+      const deletedNotes = board.notes.filter((note) => ids.has(note.id))
+      const now = new Date().toISOString()
+      const affectedContainers = new Set(deletedNotes.map((note) => note.containerId))
+      board.notes = board.notes.filter((note) => !ids.has(note.id))
+      deletedNotes.forEach((note) =>
+        addHistoryEntry(
+          board,
+          'note',
+          note.id,
+          'deleted',
+          note.title.trim() || 'Unbenannte Karte',
+          now,
+        ),
+      )
+      board.updatedAt = now
+      selectedNoteIds.value = []
+      editingNoteId.value = null
+      selectTitleOnEdit.value = false
+      affectedContainers.forEach((containerId) => dissolveSmallStack(boardId, containerId))
+    })
   }
 
   function selectNotes(noteIds: string[]) {
@@ -397,10 +650,25 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function updateNotes(boardId: string, noteIds: string[], patch: Partial<PostIt>) {
-    noteIds.forEach((noteId) => updateNote(boardId, noteId, patch))
+    performUndoable(boardId, () => {
+      noteIds.forEach((noteId) => updateNote(boardId, noteId, patch))
+    })
+  }
+
+  function moveNotes(boardId: string, moves: Array<{ id: string; position: PostIt['position'] }>) {
+    performUndoable(boardId, () => {
+      moves.forEach(({ id, position }) => updateNote(boardId, id, { position }))
+    })
   }
 
   function duplicateNotesAt(
+    boardId: string,
+    copies: Array<{ sourceId: string; position: { x: number; y: number } }>,
+  ) {
+    performUndoable(boardId, () => duplicateNotesAtInternal(boardId, copies))
+  }
+
+  function duplicateNotesAtInternal(
     boardId: string,
     copies: Array<{ sourceId: string; position: { x: number; y: number } }>,
   ) {
@@ -442,6 +710,10 @@ export const useBoardsStore = defineStore('boards', () => {
   }
 
   function pasteNotes(boardId: string, targetPosition?: { x: number; y: number }) {
+    performUndoable(boardId, () => pasteNotesInternal(boardId, targetPosition))
+  }
+
+  function pasteNotesInternal(boardId: string, targetPosition?: { x: number; y: number }) {
     const board = getBoard.value(boardId)
     if (!board || clipboard.value.length === 0) return
     const now = new Date().toISOString()
@@ -492,6 +764,7 @@ export const useBoardsStore = defineStore('boards', () => {
     selectImage,
     addQuickNote,
     placeNoteOnBoard,
+    placeNotesOnBoard,
     createStack,
     addNoteToStack,
     moveStack,
@@ -502,8 +775,13 @@ export const useBoardsStore = defineStore('boards', () => {
     startTitleEditing,
     stopTitleEditing,
     updateNotes,
+    moveNotes,
     duplicateNotesAt,
     copyNotes,
     pasteNotes,
+    beginUndoGroup,
+    endUndoGroup,
+    undo,
+    redo,
   }
 })

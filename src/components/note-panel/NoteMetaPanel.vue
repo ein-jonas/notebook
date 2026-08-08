@@ -12,6 +12,8 @@ const emit = defineEmits<{
   close: []
   update: [patch: Partial<PostIt>]
   delete: []
+  editStart: []
+  editEnd: []
 }>()
 
 const note = computed(() => props.notes[0])
@@ -30,7 +32,11 @@ const editor = useEditor({
   content: note.value?.details ?? '',
   extensions: [StarterKit],
   editorProps: { attributes: { class: 'editor-content' } },
-  onBlur: () => commitDetails(),
+  onFocus: () => emit('editStart'),
+  onBlur: () => {
+    commitDetails()
+    emit('editEnd')
+  },
 })
 
 watch(
@@ -54,6 +60,7 @@ function handleTitleFocus() {
   if (!note.value) return
   titleFocused.value = true
   titleOwnerId.value = note.value.id
+  emit('editStart')
 }
 
 function handleTitleInput() {
@@ -68,6 +75,7 @@ function handleTitleBlur() {
   if (note.value?.id === titleOwnerId.value) commitTitle()
   titleFocused.value = false
   titleOwnerId.value = null
+  emit('editEnd')
 }
 
 function commitTitle() {
@@ -87,7 +95,10 @@ function closePanel() {
   emit('close')
 }
 
-onBeforeUnmount(() => editor.value?.destroy())
+onBeforeUnmount(() => {
+  emit('editEnd')
+  editor.value?.destroy()
+})
 </script>
 
 <template>

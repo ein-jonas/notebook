@@ -92,7 +92,17 @@ function handleKeyboard(event: KeyboardEvent) {
   if (isEditingText(event)) return
   const modifier = event.ctrlKey || event.metaKey
 
-  if ((event.key === 'Delete' || event.key === 'Backspace') && selectedNotes.value.length > 0) {
+  if (modifier && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) boardsStore.redo(boardId.value)
+    else boardsStore.undo(boardId.value)
+  } else if (modifier && event.key.toLowerCase() === 'y') {
+    event.preventDefault()
+    boardsStore.redo(boardId.value)
+  } else if (
+    (event.key === 'Delete' || event.key === 'Backspace') &&
+    selectedNotes.value.length > 0
+  ) {
     event.preventDefault()
     boardsStore.deleteNotes(boardId.value)
   } else if ((event.key === 'Delete' || event.key === 'Backspace') && boardsStore.selectedImageId) {
@@ -170,21 +180,24 @@ function handlePointerDown(event: PointerEvent) {
 }
 
 function alignSelectionToGrid() {
-  selectedNotes.value.forEach((note) =>
-    boardsStore.updateNote(boardId.value, note.id, {
+  boardsStore.moveNotes(
+    boardId.value,
+    selectedNotes.value.map((note) => ({
+      id: note.id,
       position: {
         x: Math.round(note.position.x / GRID_SIZE) * GRID_SIZE,
         y: Math.round(note.position.y / GRID_SIZE) * GRID_SIZE,
       },
-    }),
+    })),
   )
 }
 
 function arrangeSelectionAsTable() {
   if (selectedNotes.value.length === 0) return
-  arrangeAsTable(selectedNotes.value).forEach(({ item, position }) => {
-    boardsStore.updateNote(boardId.value, item.id, { position })
-  })
+  boardsStore.moveNotes(
+    boardId.value,
+    arrangeAsTable(selectedNotes.value).map(({ item, position }) => ({ id: item.id, position })),
+  )
 }
 
 function explodeOpenStack() {
@@ -194,9 +207,10 @@ function explodeOpenStack() {
     ...note,
     position: { ...stack.position! },
   }))
-  arrangeAsTable(notesAtStackPosition).forEach(({ item, position }) => {
-    boardsStore.placeNoteOnBoard(boardId.value, item.id, position)
-  })
+  boardsStore.placeNotesOnBoard(
+    boardId.value,
+    arrangeAsTable(notesAtStackPosition).map(({ item, position }) => ({ id: item.id, position })),
+  )
   openStackId.value = null
 }
 
@@ -224,7 +238,7 @@ function deleteStagedNote() {
 }
 
 function handleRendererMove(moves: NoteMove[]) {
-  moves.forEach(({ id, position }) => boardsStore.updateNote(boardId.value, id, { position }))
+  boardsStore.moveNotes(boardId.value, moves)
 }
 
 function handleRendererDuplicate(
@@ -239,9 +253,11 @@ function placeFromInbox(noteId: string, position = boardCanvas.value?.getPointer
 
 function handleRendererEdit(noteId: string | null) {
   if (noteId) {
+    boardsStore.beginUndoGroup(boardId.value)
     boardsStore.startTitleEditing(noteId)
   } else {
     boardsStore.stopTitleEditing()
+    boardsStore.endUndoGroup(boardId.value)
   }
 }
 
@@ -371,6 +387,8 @@ onBeforeUnmount(() => {
           :notes="selectedNotes"
           @close="boardsStore.selectNotes([])"
           @update="handleBulkUpdate"
+          @edit-start="boardsStore.beginUndoGroup(boardId)"
+          @edit-end="boardsStore.endUndoGroup(boardId)"
           @delete="boardsStore.deleteNotes(boardId)"
         />
       </Transition>
@@ -380,6 +398,8 @@ onBeforeUnmount(() => {
           :notes="[stagedEditingNote]"
           @close="stagedEditingNoteId = null"
           @update="updateStagedNote"
+          @edit-start="boardsStore.beginUndoGroup(boardId)"
+          @edit-end="boardsStore.endUndoGroup(boardId)"
           @delete="deleteStagedNote"
         />
       </Transition>
