@@ -111,6 +111,7 @@ onBeforeUnmount(() => {
 
 .action-panel {
   display: grid;
+  grid-template-rows: minmax(2rem, auto) minmax(0, 1fr) minmax(2rem, auto);
   width: min(100%, 480px);
   max-height: min(680px, calc(100vh - 48px));
   overflow: hidden;
@@ -137,6 +138,7 @@ h2 {
 }
 
 .action-panel__content {
+  min-height: 0;
   overflow-y: auto;
   color: var(--ink-soft);
   line-height: 1.55;
