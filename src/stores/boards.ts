@@ -5,6 +5,8 @@ import { localBoardRepository } from '@/services/localBoardRepository'
 import {
   NOTE_COLORS,
   type Board,
+  type BoardHistoryAction,
+  type BoardHistoryEntityType,
   type BoardImage,
   type NoteColor,
   type PostIt,
@@ -29,6 +31,8 @@ function cloneNote(note: PostIt): PostIt {
   }
 }
 
+const HISTORY_LIMIT = 200
+
 export const useBoardsStore = defineStore('boards', () => {
   const boards = ref<Board[]>(localBoardRepository.load())
   const selectedNoteIds = ref<string[]>([])
@@ -46,6 +50,26 @@ export const useBoardsStore = defineStore('boards', () => {
       getBoard.value(boardId)?.containers.find((container) => container.type === 'inbox'),
   )
 
+  function addHistoryEntry(
+    board: Board,
+    entityType: BoardHistoryEntityType,
+    entityId: string,
+    action: BoardHistoryAction,
+    payload?: string,
+    occurredAt = new Date().toISOString(),
+  ) {
+    board.history.push({
+      occurredAt,
+      entityType,
+      entityId,
+      action,
+      ...(payload !== undefined && { payload }),
+    })
+    if (board.history.length > HISTORY_LIMIT) {
+      board.history.splice(0, board.history.length - HISTORY_LIMIT)
+    }
+  }
+
   function createBoard(name = 'Neues Board') {
     const now = new Date().toISOString()
     const board: Board = {
@@ -53,6 +77,7 @@ export const useBoardsStore = defineStore('boards', () => {
       name,
       notes: [],
       images: [],
+      history: [],
       containers: [
         {
           id: crypto.randomUUID(),
@@ -102,6 +127,7 @@ export const useBoardsStore = defineStore('boards', () => {
       updatedAt: now,
     }
     board.notes.push(note)
+    addHistoryEntry(board, 'note', note.id, 'created', undefined, now)
     board.updatedAt = now
     selectedNoteIds.value = [note.id]
     editingNoteId.value = note.id
@@ -128,6 +154,7 @@ export const useBoardsStore = defineStore('boards', () => {
       updatedAt: now,
     }
     board.images.push(image)
+    addHistoryEntry(board, 'image', image.id, 'created', undefined, now)
     board.updatedAt = now
     selectedNoteIds.value = []
     selectedImageId.value = image.id
@@ -150,8 +177,12 @@ export const useBoardsStore = defineStore('boards', () => {
   function deleteImage(boardId: string, imageId: string) {
     const board = getBoard.value(boardId)
     if (!board) return
+    const image = board.images.find((item) => item.id === imageId)
+    if (!image) return
+    const now = new Date().toISOString()
     board.images = board.images.filter((image) => image.id !== imageId)
-    board.updatedAt = new Date().toISOString()
+    addHistoryEntry(board, 'image', imageId, 'deleted', 'Bild', now)
+    board.updatedAt = now
     if (selectedImageId.value === imageId) selectedImageId.value = null
   }
 
@@ -187,6 +218,7 @@ export const useBoardsStore = defineStore('boards', () => {
       updatedAt: now,
     }
     board.notes.push(note)
+    addHistoryEntry(board, 'note', note.id, 'created', undefined, now)
     board.updatedAt = now
     return note
   }
@@ -277,7 +309,17 @@ export const useBoardsStore = defineStore('boards', () => {
     const board = getBoard.value(boardId)
     const note = board?.notes.find((item) => item.id === noteId)
     if (!board || !note) return
-    Object.assign(note, patch, { updatedAt: new Date().toISOString() })
+    const now = new Date().toISOString()
+    if (patch.status !== undefined && patch.status !== note.status) {
+      addHistoryEntry(board, 'note', note.id, 'status_changed', patch.status, now)
+    }
+    if (patch.dueDate !== undefined && patch.dueDate !== note.dueDate) {
+      addHistoryEntry(board, 'note', note.id, 'date_changed', patch.dueDate, now)
+    }
+    if (patch.priority !== undefined && patch.priority !== note.priority) {
+      addHistoryEntry(board, 'note', note.id, 'priority_changed', patch.priority, now)
+    }
+    Object.assign(note, patch, { updatedAt: now })
     if (patch.color && selectedNoteIds.value.includes(noteId)) {
       lastSelectedColor.value = patch.color
     }
@@ -301,11 +343,23 @@ export const useBoardsStore = defineStore('boards', () => {
     const board = getBoard.value(boardId)
     if (!board) return
     const ids = new Set(noteIds)
+    const deletedNotes = board.notes.filter((note) => ids.has(note.id))
+    const now = new Date().toISOString()
     const affectedContainers = new Set(
       board.notes.filter((note) => ids.has(note.id)).map((note) => note.containerId),
     )
     board.notes = board.notes.filter((note) => !ids.has(note.id))
-    board.updatedAt = new Date().toISOString()
+    deletedNotes.forEach((note) =>
+      addHistoryEntry(
+        board,
+        'note',
+        note.id,
+        'deleted',
+        note.title.trim() || 'Unbenannte Karte',
+        now,
+      ),
+    )
+    board.updatedAt = now
     selectedNoteIds.value = []
     editingNoteId.value = null
     selectTitleOnEdit.value = false
@@ -373,6 +427,7 @@ export const useBoardsStore = defineStore('boards', () => {
       ]
     })
     board.notes.push(...duplicated)
+    duplicated.forEach((note) => addHistoryEntry(board, 'note', note.id, 'created', undefined, now))
     board.updatedAt = now
     selectedNoteIds.value = duplicated.map((note) => note.id)
     stopTitleEditing()
@@ -414,6 +469,7 @@ export const useBoardsStore = defineStore('boards', () => {
     }))
     clipboard.value = copies.map(cloneNote)
     board.notes.push(...copies)
+    copies.forEach((note) => addHistoryEntry(board, 'note', note.id, 'created', undefined, now))
     board.updatedAt = now
     selectedNoteIds.value = copies.map((note) => note.id)
   }

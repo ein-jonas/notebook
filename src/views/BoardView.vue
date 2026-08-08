@@ -4,12 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/components/atomics/BaseButton.vue'
 import BaseIconButton from '@/components/atomics/BaseIconButton.vue'
+import BoardHistoryList from '@/components/board-history/BoardHistoryList.vue'
 import CardContainerDrawer from '@/components/containers/CardContainerDrawer.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'
 import type { NoteMove } from '@/components/pixi-board/renderer/types'
 import BoardQuickAddDialog from '@/components/quick-add/BoardQuickAddDialog.vue'
 import SelectionFormatToolbar from '@/components/selection-tools/SelectionFormatToolbar.vue'
+import UiActionPanel from '@/components/ui-elements/UiActionPanel.vue'
 import { GRID_SIZE } from '@/constants/boardLayout'
 import { useBoardsStore } from '@/stores/boards'
 import { arrangeAsTable } from '@/utils/arrangeNotes'
@@ -299,6 +301,15 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="board-toolbar__actions">
+        <UiActionPanel headline="Aktivitäten">
+          <template #trigger="{ open }">
+            <BaseButton variant="secondary" @click="open">◷ History</BaseButton>
+          </template>
+          <BoardHistoryList :board="board" />
+          <template #footer="{ cancel }">
+            <BaseButton variant="secondary" @click="cancel">Schließen</BaseButton>
+          </template>
+        </UiActionPanel>
         <BaseButton variant="secondary" @click="quickAddOpen = true"> ＋ Quick Add </BaseButton>
         <button class="inbox-button" type="button" @click="toggleInbox">
           <span aria-hidden="true">▰</span>

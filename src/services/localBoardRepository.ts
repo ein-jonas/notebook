@@ -12,6 +12,7 @@ const sampleBoards = (): Board[] => {
       createdAt: now,
       updatedAt: now,
       images: [],
+      history: [],
       containers: [
         {
           id: inboxId,
@@ -74,6 +75,7 @@ export const localBoardRepository: BoardRepository = {
         )
         return {
           ...board,
+          history: Array.isArray(board.history) ? board.history.slice(-200) : [],
           images: [
             ...(Array.isArray(board.images)
               ? board.images.map((image) => ({

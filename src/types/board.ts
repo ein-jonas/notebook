@@ -4,6 +4,17 @@ export type NoteColor = (typeof NOTE_COLORS)[number]
 export type NotePriority = 'low' | 'medium' | 'high'
 export type NoteStatus = 'open' | 'in-progress' | 'done'
 export type CardContainerType = 'inbox' | 'stack'
+export type BoardHistoryEntityType = 'board' | 'container' | 'image' | 'note'
+export type BoardHistoryAction =
+  'created' | 'deleted' | 'status_changed' | 'date_changed' | 'priority_changed'
+
+export interface BoardHistoryEntry {
+  occurredAt: string
+  entityType: BoardHistoryEntityType
+  entityId: string
+  action: BoardHistoryAction
+  payload?: string
+}
 
 export interface CardContainer {
   id: string
@@ -48,6 +59,7 @@ export interface Board {
   notes: PostIt[]
   images: BoardImage[]
   containers: CardContainer[]
+  history: BoardHistoryEntry[]
   createdAt: string
   updatedAt: string
 }
