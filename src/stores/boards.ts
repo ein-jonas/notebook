@@ -77,6 +77,10 @@ export const useBoardsStore = defineStore('boards', () => {
     board.updatedAt = new Date().toISOString()
   }
 
+  function deleteBoard(boardId: string) {
+    boards.value = boards.value.filter((board) => board.id !== boardId)
+  }
+
   function addNote(boardId: string, position = { x: 220, y: 180 }) {
     const board = getBoard.value(boardId)
     if (!board) return
@@ -423,6 +427,7 @@ export const useBoardsStore = defineStore('boards', () => {
     getBoard,
     getInbox,
     createBoard,
+    deleteBoard,
     renameBoard,
     addNote,
     addImage,
