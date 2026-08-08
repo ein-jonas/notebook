@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import BaseButton from '@/atomics/BaseButton.vue'
-import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
+import BaseIconButton from '@/components/atomics/BaseIconButton.vue'
 import type { PostIt } from '@/types/board'
 
 withDefaults(defineProps<{ title: string; notes: PostIt[]; canExplode?: boolean }>(), {

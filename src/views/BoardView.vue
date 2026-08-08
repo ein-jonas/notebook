@@ -2,8 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import BaseButton from '@/atomics/BaseButton.vue'
-import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
+import BaseIconButton from '@/components/atomics/BaseIconButton.vue'
 import CardContainerDrawer from '@/components/containers/CardContainerDrawer.vue'
 import NoteMetaPanel from '@/components/note-panel/NoteMetaPanel.vue'
 import PixiBoardCanvas from '@/components/pixi-board/PixiBoardCanvas.vue'

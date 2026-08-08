@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import BaseIconButton from '@/components/atomics/BaseIconButton.vue'
 import { BoardRenderer } from '@/components/pixi-board/renderer/BoardRenderer'
 import type { NoteMove, Point, StackRenderData } from '@/components/pixi-board/renderer/types'
 import type { BoardImage, PostIt } from '@/types/board'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 
-import BaseButton from '@/atomics/BaseButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
 import { useDatahortStore } from '@/stores/datahort'
 
 const router = useRouter()

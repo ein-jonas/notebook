@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import BaseButton from '@/atomics/BaseButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
 import { useBoardsStore } from '@/stores/boards'
 
 const route = useRoute()

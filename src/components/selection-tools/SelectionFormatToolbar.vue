@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BaseButton from '@/atomics/BaseButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
 
 defineProps<{ count: number }>()
 const emit = defineEmits<{

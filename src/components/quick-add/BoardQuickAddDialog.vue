@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 
-import BaseButton from '@/atomics/BaseButton.vue'
-import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
+import BaseIconButton from '@/components/atomics/BaseIconButton.vue'
 
 const props = defineProps<{
   boardName: string

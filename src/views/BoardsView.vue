@@ -2,10 +2,10 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
-import BaseButton from '@/atomics/BaseButton.vue'
-import BaseActionPanel from '@/atomics/BaseActionPanel.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
 import { useBoardsStore } from '@/stores/boards'
 import { useDatahortStore } from '@/stores/datahort'
+import UiActionPanel from '@/components/ui-elements/UiActionPanel.vue'
 
 const router = useRouter()
 const boardsStore = useBoardsStore()
@@ -79,7 +79,7 @@ function createBoard() {
             </small>
           </span>
         </button>
-        <BaseActionPanel headline="Board löschen" @confirm="boardsStore.deleteBoard(board.id)">
+        <UiActionPanel headline="Board löschen" @confirm="boardsStore.deleteBoard(board.id)">
           <template #trigger="{ open }">
             <button
               class="board-card__delete"
@@ -96,7 +96,7 @@ function createBoard() {
             Möchtest du das Board <strong>„{{ board.name }}“</strong> wirklich löschen? Diese Aktion
             kann nicht rückgängig gemacht werden.
           </p>
-        </BaseActionPanel>
+        </UiActionPanel>
       </article>
     </section>
   </main>

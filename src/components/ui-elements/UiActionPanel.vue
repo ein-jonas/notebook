@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, watch } from 'vue'
 
-import BaseButton from '@/atomics/BaseButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
 
 defineProps<{
   headline: string

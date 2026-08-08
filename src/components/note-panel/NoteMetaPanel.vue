@@ -3,8 +3,8 @@ import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import BaseButton from '@/atomics/BaseButton.vue'
-import BaseIconButton from '@/atomics/BaseIconButton.vue'
+import BaseButton from '@/components/atomics/BaseButton.vue'
+import BaseIconButton from '@/components/atomics/BaseIconButton.vue'
 import { NOTE_COLORS, type PostIt } from '@/types/board'
 
 const props = defineProps<{ notes: PostIt[] }>()
