@@ -48,6 +48,7 @@ function confirm() {
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && model.value) cancel()
+  if (event.key === 'Enter' && model.value) confirm()
 }
 
 watch(
