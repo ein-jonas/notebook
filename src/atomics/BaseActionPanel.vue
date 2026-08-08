@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, useId, watch } from 'vue'
+import { onBeforeUnmount, watch } from 'vue'
 
 import BaseButton from '@/atomics/BaseButton.vue'
 
@@ -7,12 +7,22 @@ defineProps<{
   headline: string
 }>()
 
+defineSlots<{
+  trigger?(props: { open: () => void }): unknown
+  header?(props: { headline: string }): unknown
+  default?(): unknown
+  footer?(props: { cancel: () => void; confirm: () => void }): unknown
+}>()
+
 const model = defineModel<boolean>({ required: true })
-const headingId = useId()
 const emit = defineEmits<{
   cancel: []
   confirm: []
 }>()
+
+function open() {
+  model.value = true
+}
 
 function cancel() {
   model.value = false
@@ -44,26 +54,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <slot name="trigger" :open="open" />
+
   <Teleport to="body">
-    <Transition name="confirmation-panel">
-      <div v-if="model" class="confirmation-panel__backdrop" @click.self="cancel">
-        <section
-          class="confirmation-panel"
-          role="dialog"
-          aria-modal="true"
-          :aria-labelledby="headingId"
-        >
-          <header>
-            <h2 :id="headingId">{{ headline }}</h2>
+    <Transition name="action-panel">
+      <div v-if="model" class="action-panel__backdrop" @click.self="cancel">
+        <section class="action-panel" role="dialog" aria-modal="true" :aria-label="headline">
+          <header class="action-panel__header">
+            <slot name="header" :headline="headline">
+              <h2>{{ headline }}</h2>
+            </slot>
           </header>
 
-          <div class="confirmation-panel__content">
+          <div class="action-panel__content">
             <slot />
           </div>
 
-          <footer>
-            <BaseButton variant="secondary" @click="cancel">Abbrechen</BaseButton>
-            <BaseButton variant="danger" @click="confirm">Bestätigen</BaseButton>
+          <footer class="action-panel__footer">
+            <slot name="footer" :cancel="cancel" :confirm="confirm">
+              <BaseButton variant="secondary" @click="cancel">Abbrechen</BaseButton>
+              <BaseButton variant="danger" @click="confirm">Bestätigen</BaseButton>
+            </slot>
           </footer>
         </section>
       </div>
@@ -72,7 +83,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.confirmation-panel__backdrop {
+.action-panel__backdrop {
   position: fixed;
   z-index: 1000;
   inset: 0;
@@ -83,7 +94,7 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(3px);
 }
 
-.confirmation-panel {
+.action-panel {
   display: grid;
   width: min(100%, 480px);
   max-height: min(680px, calc(100vh - 48px));
@@ -94,13 +105,13 @@ onBeforeUnmount(() => {
   box-shadow: 0 24px 80px rgba(38, 35, 28, 0.25);
 }
 
-header,
-.confirmation-panel__content,
-footer {
+.action-panel__header,
+.action-panel__content,
+.action-panel__footer {
   padding: 22px 24px;
 }
 
-header {
+.action-panel__header {
   border-bottom: 1px solid var(--line);
 }
 
@@ -110,13 +121,13 @@ h2 {
   letter-spacing: -0.02em;
 }
 
-.confirmation-panel__content {
+.action-panel__content {
   overflow-y: auto;
   color: var(--ink-soft);
   line-height: 1.55;
 }
 
-footer {
+.action-panel__footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -124,33 +135,33 @@ footer {
   background: var(--surface-muted);
 }
 
-.confirmation-panel-enter-active,
-.confirmation-panel-leave-active {
+.action-panel-enter-active,
+.action-panel-leave-active {
   transition: opacity 160ms ease;
 }
 
-.confirmation-panel-enter-active .confirmation-panel,
-.confirmation-panel-leave-active .confirmation-panel {
+.action-panel-enter-active .action-panel,
+.action-panel-leave-active .action-panel {
   transition: transform 160ms ease;
 }
 
-.confirmation-panel-enter-from,
-.confirmation-panel-leave-to {
+.action-panel-enter-from,
+.action-panel-leave-to {
   opacity: 0;
 }
 
-.confirmation-panel-enter-from .confirmation-panel,
-.confirmation-panel-leave-to .confirmation-panel {
+.action-panel-enter-from .action-panel,
+.action-panel-leave-to .action-panel {
   transform: translateY(10px) scale(0.98);
 }
 
 @media (max-width: 520px) {
-  .confirmation-panel__backdrop {
+  .action-panel__backdrop {
     align-items: end;
     padding: 12px;
   }
 
-  footer {
+  .action-panel__footer {
     flex-direction: column-reverse;
   }
 }

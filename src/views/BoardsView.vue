@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/atomics/BaseButton.vue'
-import BaseConfirmationPanel from '@/atomics/BaseConfirmationPanel.vue'
+import BaseActionPanel from '@/atomics/BaseActionPanel.vue'
 import { useBoardsStore } from '@/stores/boards'
 import { useDatahortStore } from '@/stores/datahort'
 
@@ -108,7 +108,7 @@ function cancelBoardDeletion() {
       </article>
     </section>
 
-    <BaseConfirmationPanel
+    <BaseActionPanel
       v-model="deletePanelOpen"
       headline="Board löschen"
       @cancel="cancelBoardDeletion"
@@ -118,7 +118,7 @@ function cancelBoardDeletion() {
         Möchtest du das Board <strong>„{{ boardToDelete?.name }}“</strong> wirklich löschen? Diese
         Aktion kann nicht rückgängig gemacht werden.
       </p>
-    </BaseConfirmationPanel>
+    </BaseActionPanel>
   </main>
 </template>
 
