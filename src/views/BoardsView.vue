@@ -12,6 +12,9 @@ const boardsStore = useBoardsStore()
 const datahort = useDatahortStore()
 const newBoardName = ref('')
 const newBoardNameInput = ref<HTMLInputElement>()
+const quickAddBoardId = ref(boardsStore.boards[0]?.id ?? '')
+const quickAddTitle = ref('')
+const quickAddInput = ref<HTMLTextAreaElement>()
 
 onMounted(() => datahort.checkConnection())
 
@@ -27,6 +30,23 @@ function createBoard() {
   if (!name) return
   const board = boardsStore.createBoard(name)
   router.push({ name: 'board', params: { boardId: board.id } })
+}
+
+async function openQuickAddPanel(open: () => void) {
+  if (!boardsStore.getBoard(quickAddBoardId.value)) {
+    quickAddBoardId.value = boardsStore.boards[0]?.id ?? ''
+  }
+  quickAddTitle.value = ''
+  open()
+  await nextTick()
+  quickAddInput.value?.focus()
+}
+
+function addQuickNote() {
+  const title = quickAddTitle.value.trim()
+  if (!title || !quickAddBoardId.value) return
+  boardsStore.addQuickNote(quickAddBoardId.value, title)
+  quickAddTitle.value = ''
 }
 </script>
 
@@ -60,9 +80,41 @@ function createBoard() {
             }}
           </span>
         </div>
-        <BaseButton variant="secondary" @click="router.push({ name: 'quick-add' })">
-          ＋ Quick Add
-        </BaseButton>
+        <UiActionPanel
+          headline="Quick Add"
+          confirm-label="In die Inbox legen"
+          confirm-variant="primary"
+          :confirm-disabled="!quickAddBoardId || !quickAddTitle.trim()"
+          @confirm="addQuickNote"
+        >
+          <template #trigger="{ open }">
+            <BaseButton variant="secondary" @click="openQuickAddPanel(open)">
+              ＋ Quick Add
+            </BaseButton>
+          </template>
+
+          <div class="panel-form">
+            <label class="panel-field">
+              <span>Board</span>
+              <select v-model="quickAddBoardId">
+                <option v-for="board in boardsStore.boards" :key="board.id" :value="board.id">
+                  {{ board.name }}
+                </option>
+              </select>
+            </label>
+
+            <label class="panel-field">
+              <span>Notiz</span>
+              <textarea
+                ref="quickAddInput"
+                v-model="quickAddTitle"
+                rows="5"
+                maxlength="120"
+                placeholder="Was möchtest du nicht vergessen?"
+              ></textarea>
+            </label>
+          </div>
+        </UiActionPanel>
         <UiActionPanel headline="Neues Board erstellen" @confirm="createBoard">
           <template #trigger="{ open }">
             <BaseButton variant="primary" @click="openNewBoardPanel(open)">
@@ -201,7 +253,14 @@ function createBoard() {
   font-weight: 700;
 }
 
-.panel-field input {
+.panel-form {
+  display: grid;
+  gap: 18px;
+}
+
+.panel-field input,
+.panel-field select,
+.panel-field textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 13px 14px;
@@ -212,7 +271,14 @@ function createBoard() {
   background: white;
 }
 
-.panel-field input:focus {
+.panel-field textarea {
+  min-height: 130px;
+  resize: vertical;
+}
+
+.panel-field input:focus,
+.panel-field select:focus,
+.panel-field textarea:focus {
   border-color: var(--accent);
   outline: 3px solid color-mix(in srgb, var(--accent) 18%, transparent);
 }

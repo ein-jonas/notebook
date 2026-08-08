@@ -3,9 +3,21 @@ import { onBeforeUnmount, watch } from 'vue'
 
 import BaseButton from '@/components/atomics/BaseButton.vue'
 
-defineProps<{
-  headline: string
-}>()
+withDefaults(
+  defineProps<{
+    headline: string
+    cancelLabel?: string
+    confirmDisabled?: boolean
+    confirmLabel?: string
+    confirmVariant?: 'primary' | 'secondary' | 'danger' | 'ghost'
+  }>(),
+  {
+    cancelLabel: 'Abbrechen',
+    confirmDisabled: false,
+    confirmLabel: 'Bestätigen',
+    confirmVariant: 'danger',
+  },
+)
 
 defineSlots<{
   trigger?(props: { open: () => void }): unknown
@@ -72,8 +84,10 @@ onBeforeUnmount(() => {
 
           <footer class="action-panel__footer">
             <slot name="footer" :cancel="cancel" :confirm="confirm">
-              <BaseButton variant="secondary" @click="cancel">Abbrechen</BaseButton>
-              <BaseButton variant="danger" @click="confirm">Bestätigen</BaseButton>
+              <BaseButton variant="secondary" @click="cancel">{{ cancelLabel }}</BaseButton>
+              <BaseButton :variant="confirmVariant" :disabled="confirmDisabled" @click="confirm">
+                {{ confirmLabel }}
+              </BaseButton>
             </slot>
           </footer>
         </section>
