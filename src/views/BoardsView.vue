@@ -91,7 +91,11 @@ function addQuickNote() {
             <span class="connection-status__dot"></span>
             {{
               datahort.status === 'connected'
-                ? 'Verbunden'
+                ? datahort.syncStatus === 'syncing'
+                  ? 'Synchronisiere …'
+                  : datahort.syncStatus === 'error'
+                    ? 'Sync fehlgeschlagen'
+                    : 'Synchronisiert'
                 : datahort.status === 'connecting'
                   ? 'Prüfe …'
                   : datahort.status === 'error'

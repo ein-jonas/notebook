@@ -45,13 +45,17 @@ const datahort = useDatahortStore()
     <p v-if="datahort.error" class="error" role="alert">
       Verbindung fehlgeschlagen: {{ datahort.error }}
     </p>
+    <p v-else-if="datahort.syncError" class="error" role="alert">
+      Synchronisierung fehlgeschlagen: {{ datahort.syncError }}
+    </p>
 
     <aside class="details">
       <strong>Was wird eingerichtet?</strong>
       <p>
         Notebook prüft zuerst die Verbindung. Danach sucht es nach der App mit dem Slug
-        <code>notebook</code> und legt sie nur an, wenn sie noch nicht existiert. Dein Name wird
-        dabei als <code>X-Datahort-User</code> gesendet.
+        <code>notebook</code> sowie der Collection <code>boards</code> und legt beide bei Bedarf an.
+        Anschließend werden deine Boards automatisch synchronisiert. Dein Name wird dabei als
+        <code>X-Datahort-User</code> gesendet.
       </p>
     </aside>
   </div>

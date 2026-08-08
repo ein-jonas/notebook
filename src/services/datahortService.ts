@@ -1,9 +1,11 @@
 import { useCreateApp, useListApps } from '../../generated/api/apps/apps'
+import { createCollection, listCollections } from '../../generated/api/collections/collections'
 import { useHealth } from '../../generated/api/system/system'
 import { configureDatahortClient } from '@/helpers/orvalFetch'
 
 const APP_SLUG = 'notebook'
 const APP_NAME = 'Notebook'
+export const BOARDS_COLLECTION_SLUG = 'boards'
 
 export interface DatahortConnection {
   appId: string
@@ -40,5 +42,16 @@ export function useDatahortService() {
     return { appId: app.id, appCreated: true }
   }
 
-  return { connectDatahort, createAppOnDatahort }
+  async function ensureBoardsCollection(datahortUrl: string, userName: string, appId: string) {
+    configure(datahortUrl, userName)
+    const collections = await listCollections(appId, { type: 'board' })
+    if (collections.some((collection) => collection.slug === BOARDS_COLLECTION_SLUG)) return
+    await createCollection(appId, {
+      slug: BOARDS_COLLECTION_SLUG,
+      type: 'board',
+      attributes: { title: 'Notebook boards' },
+    })
+  }
+
+  return { connectDatahort, createAppOnDatahort, ensureBoardsCollection }
 }

@@ -20,12 +20,15 @@ function loadConfig(): DatahortConfig {
 }
 
 export const useDatahortStore = defineStore('datahort', () => {
-  const { connectDatahort, createAppOnDatahort } = useDatahortService()
+  const { connectDatahort, createAppOnDatahort, ensureBoardsCollection } = useDatahortService()
   const config = ref(loadConfig())
   const connecting = ref(false)
   const status = ref<'not-configured' | 'connecting' | 'connected' | 'error'>('not-configured')
   const appCreated = ref(false)
+  const appId = ref('')
   const error = ref('')
+  const syncStatus = ref<'idle' | 'syncing' | 'synced' | 'error'>('idle')
+  const syncError = ref('')
   const connected = computed(() => status.value === 'connected')
   const configured = computed(() => Boolean(config.value.url && config.value.userName))
 
@@ -36,6 +39,7 @@ export const useDatahortStore = defineStore('datahort', () => {
 
   function connectionFailed(cause: unknown) {
     status.value = 'error'
+    appId.value = ''
     error.value =
       cause instanceof TypeError
         ? 'Datahort ist nicht erreichbar oder erlaubt keine Browser-Anfragen von Notebook.'
@@ -53,8 +57,10 @@ export const useDatahortStore = defineStore('datahort', () => {
       normalizeConfig()
       await connectDatahort(config.value.url, config.value.userName)
       const connection = await createAppOnDatahort(config.value.url, config.value.userName)
+      await ensureBoardsCollection(config.value.url, config.value.userName, connection.appId)
       localStorage.setItem(CONFIG_KEY, JSON.stringify(config.value))
       appCreated.value = connection.appCreated
+      appId.value = connection.appId
       status.value = 'connected'
     } catch (cause) {
       connectionFailed(cause)
@@ -70,6 +76,10 @@ export const useDatahortStore = defineStore('datahort', () => {
     error.value = ''
     try {
       await connectDatahort(config.value.url, config.value.userName)
+      const connection = await createAppOnDatahort(config.value.url, config.value.userName)
+      await ensureBoardsCollection(config.value.url, config.value.userName, connection.appId)
+      appCreated.value = connection.appCreated
+      appId.value = connection.appId
       status.value = 'connected'
     } catch (cause) {
       connectionFailed(cause)
@@ -78,8 +88,14 @@ export const useDatahortStore = defineStore('datahort', () => {
     }
   }
 
+  function setSyncStatus(nextStatus: typeof syncStatus.value, cause = '') {
+    syncStatus.value = nextStatus
+    syncError.value = cause
+  }
+
   return {
     appCreated,
+    appId,
     checkConnection,
     config,
     configured,
@@ -88,5 +104,8 @@ export const useDatahortStore = defineStore('datahort', () => {
     connecting,
     error,
     status,
+    syncError,
+    syncStatus,
+    setSyncStatus,
   }
 })
