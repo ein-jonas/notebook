@@ -3,9 +3,10 @@ import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/components/atomics/BaseButton.vue'
+import DatahortConfigFields from '@/components/datahort/DatahortConfigFields.vue'
+import UiActionPanel from '@/components/ui-elements/UiActionPanel.vue'
 import { useBoardsStore } from '@/stores/boards'
 import { useDatahortStore } from '@/stores/datahort'
-import UiActionPanel from '@/components/ui-elements/UiActionPanel.vue'
 
 const router = useRouter()
 const boardsStore = useBoardsStore()
@@ -60,9 +61,28 @@ function addQuickNote() {
       </div>
       <div class="boards-header__actions">
         <div class="datahort-action">
-          <BaseButton variant="secondary" @click="router.push({ name: 'datahort' })">
-            ⚙ Datahort
-          </BaseButton>
+          <UiActionPanel headline="Datahort konfigurieren">
+            <template #trigger="{ open }">
+              <BaseButton variant="secondary" @click="open">⚙ Datahort</BaseButton>
+            </template>
+
+            <DatahortConfigFields />
+
+            <template #footer="{ cancel }">
+              <BaseButton variant="secondary" @click="cancel">Schließen</BaseButton>
+              <BaseButton
+                variant="primary"
+                :disabled="
+                  datahort.connecting ||
+                  !datahort.config.url.trim() ||
+                  !datahort.config.userName.trim()
+                "
+                @click="datahort.connect"
+              >
+                {{ datahort.connecting ? 'Wird verbunden …' : 'Verbinden' }}
+              </BaseButton>
+            </template>
+          </UiActionPanel>
           <span
             class="connection-status"
             :class="`connection-status--${datahort.status}`"
