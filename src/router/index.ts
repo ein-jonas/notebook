@@ -24,6 +24,11 @@ export const router = createRouter({
       component: () => import('@/views/DatahortView.vue'),
     },
     {
+      path: '/datahort/callback',
+      name: 'datahort-callback',
+      component: () => import('@/views/DatahortView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },

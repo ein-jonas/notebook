@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import BaseButton from '@/components/atomics/BaseButton.vue'
 import DatahortConfigFields from '@/components/datahort/DatahortConfigFields.vue'
 import { useDatahortStore } from '@/stores/datahort'
 
 const router = useRouter()
+const route = useRoute()
 const datahort = useDatahortStore()
+
+onMounted(async () => {
+  if (route.name !== 'datahort-callback') return
+  await datahort.completeConnect(new URLSearchParams(window.location.search))
+  await router.replace({ name: 'datahort' })
+})
 </script>
 
 <template>
@@ -16,8 +24,8 @@ const datahort = useDatahortStore()
       <span class="eyebrow">DATAHORT</span>
       <h1>Deinen Datahort verbinden</h1>
       <p class="intro">
-        Gib die Adresse deines Datahorts und deinen Namen ein. Notebook prüft die Verbindung und
-        richtet seine App beim ersten Verbinden automatisch ein.
+        Gib die Adresse deines Datahorts ein. Du meldest dich anschließend dort an und legst fest,
+        welche Daten Notebook lesen oder schreiben darf.
       </p>
 
       <form class="config" @submit.prevent="datahort.connect">

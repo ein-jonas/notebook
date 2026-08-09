@@ -72,11 +72,7 @@ function addQuickNote() {
               <BaseButton variant="secondary" @click="cancel">Schließen</BaseButton>
               <BaseButton
                 variant="primary"
-                :disabled="
-                  datahort.connecting ||
-                  !datahort.config.url.trim() ||
-                  !datahort.config.userName.trim()
-                "
+                :disabled="datahort.connecting || !datahort.config.url.trim()"
                 @click="datahort.connect"
               >
                 {{ datahort.connecting ? 'Wird verbunden …' : 'Verbinden' }}

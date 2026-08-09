@@ -8,13 +8,8 @@ const datahort = useDatahortStore()
   <div class="datahort-config-fields">
     <div v-if="datahort.connected" class="session session--active" role="status">
       <span>Verbunden</span>
-      <strong>
-        {{
-          datahort.appCreated
-            ? 'Die App „notebook“ wurde angelegt.'
-            : 'Die App „notebook“ ist vorhanden.'
-        }}
-      </strong>
+      <strong>Notebook hat eine eigene, widerrufbare Datahort-Freigabe.</strong>
+      <button type="button" @click="datahort.disconnect">Verbindung lokal entfernen</button>
     </div>
 
     <label>
@@ -29,19 +24,6 @@ const datahort = useDatahortStore()
       <small>Die Adresse, unter der dein Datahort erreichbar ist.</small>
     </label>
 
-    <label>
-      <span>Dein Name</span>
-      <input
-        v-model="datahort.config.userName"
-        type="text"
-        required
-        autocomplete="username"
-        placeholder="Zum Beispiel Jonas"
-        :disabled="datahort.connecting"
-      />
-      <small>Wird als Datahort-Nutzerkennung verwendet.</small>
-    </label>
-
     <p v-if="datahort.error" class="error" role="alert">
       Verbindung fehlgeschlagen: {{ datahort.error }}
     </p>
@@ -52,10 +34,9 @@ const datahort = useDatahortStore()
     <aside class="details">
       <strong>Was wird eingerichtet?</strong>
       <p>
-        Notebook prüft zuerst die Verbindung. Danach sucht es nach der App mit dem Slug
-        <code>notebook</code> sowie der Collection <code>boards</code> und legt beide bei Bedarf an.
-        Anschließend werden deine Boards automatisch synchronisiert. Dein Name wird dabei als
-        <code>X-Datahort-User</code> gesendet.
+        Datahort zeigt dir vor der Freigabe App-Name, Adresse, Datenrechte, Dateirechte und Limits.
+        Notebook erhält danach ein auf seinen App-Bereich beschränktes Credential und richtet die
+        Collection <code>boards</code> ein. Dein Datahort-Passwort bleibt bei deinem Datahort.
       </p>
     </aside>
   </div>
@@ -111,6 +92,17 @@ input:focus {
 
 input:disabled {
   opacity: 0.65;
+}
+
+.session button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  background: transparent;
+  cursor: pointer;
 }
 
 small {

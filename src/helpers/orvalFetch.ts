@@ -1,14 +1,20 @@
 let apiBaseUrl: string | undefined
-let userName: string | undefined
+let accessToken: string | undefined
+let publicGrantId: string | undefined
 
-export function configureDatahortClient(baseUrl: string, user: string) {
+export function configureDatahortClient(
+  baseUrl: string,
+  connection?: { credential?: string; accessMode?: string; grantId?: string },
+) {
   apiBaseUrl = baseUrl.trim().replace(/\/+$/, '')
-  userName = user.trim()
+  accessToken = connection?.credential
+  publicGrantId = connection?.accessMode === 'public' ? connection.grantId : undefined
 }
 
 export async function orvalFetch<T>(url: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers)
-  if (userName) headers.set('X-Datahort-User', userName)
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  if (publicGrantId) headers.set('X-Datahort-Grant', publicGrantId)
 
   const response = await fetch(`${apiBaseUrl ?? window.APP_CONFIG?.apiBaseUrl ?? '/api'}${url}`, {
     ...options,
