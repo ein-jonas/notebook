@@ -64,9 +64,10 @@ export function useDatahortService() {
     sessionStorage.setItem(CONNECT_SESSION_KEY, JSON.stringify(pending))
 
     const authorizeUrl = new URL(`${normalizedUrl}/connect/authorize`)
+    const appUrl = new URL(import.meta.env.BASE_URL, window.location.origin).toString()
     authorizeUrl.search = new URLSearchParams({
       app_name: APP_NAME,
-      app_url: window.location.origin,
+      app_url: appUrl,
       callback_url: callbackUrl,
       state,
       code_challenge: await createPkceChallenge(codeVerifier),
